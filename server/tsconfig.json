@@ -1,0 +1,47 @@
+{
+  "compilerOptions": {
+    // Compile to ES2020 JavaScript — supports modern features (optional chaining,
+    // nullish coalescing, etc.) that are well-supported in Node 18+.
+    "target": "ES2020",
+
+    // CommonJS modules: Node.js uses require() / module.exports by default.
+    // This makes ts-node work without ESM configuration.
+    "module": "commonjs",
+
+    // Classic Node module resolution: looks in node_modules, then parent dirs.
+    "moduleResolution": "node",
+
+    // Allow importing CommonJS modules as default imports (e.g. import ws from 'ws').
+    "esModuleInterop": true,
+
+    // Strict mode enables: strictNullChecks, noImplicitAny, strictFunctionTypes, etc.
+    // This catches the most bugs at compile time. Always use strict in production TS.
+    "strict": true,
+
+    // Compiled output goes to dist/ — we won't use this in dev (ts-node compiles
+    // in-memory), but it's needed for a production build.
+    "outDir": "./dist",
+
+    // baseUrl is the root for path alias resolution below.
+    "baseUrl": ".",
+
+    // Path aliases: lets us write `import { Order } from '@click-trading/shared'`
+    // instead of `import { Order } from '../../shared/src/types'`.
+    //
+    // HOW THIS WORKS:
+    //   TypeScript resolves '@click-trading/shared' → '../shared/src/types'.
+    //   At runtime, ts-node alone doesn't honor tsconfig paths — we need the
+    //   `tsconfig-paths` package, loaded via `-r tsconfig-paths/register` in
+    //   the npm script. This registers a Node.js module resolution hook that
+    //   applies the same path mapping at runtime.
+    //
+    // WHY AN ALIAS:
+    //   When we add the React client (Chunk 6), it also imports from
+    //   '@click-trading/shared'. Both server and client use the same alias,
+    //   so the import line looks identical in both — clean and consistent.
+    "paths": {
+      "@click-trading/shared": ["../shared/src/types"]
+    }
+  },
+  "include": ["src/**/*"]
+}

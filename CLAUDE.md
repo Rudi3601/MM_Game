@@ -1,0 +1,50 @@
+# Click Trading — Market Making Practice Platform
+
+## Project Goal
+A browser-based click trading platform where the user practices market making against algorithmic bots on probabilistic games (e.g., card draws, dice rolls). Built to develop skills relevant to quant trader and quant developer roles.
+
+## Collaboration Rules (NON-NEGOTIABLE)
+
+- **NEVER generate full code right away.** Plan first. Present options. Ask for design decisions.
+- **Build in small, testable chunks.** Each chunk should be understandable on its own. Let the user test and digest before moving on.
+- **Teach while building.** Explain every technique, concept, algorithm, and design pattern as it arises. Frame explanations in terms of quant trading and quant dev roles.
+- **Back-and-forth Q&A.** After explaining a concept or presenting options, ask the user a question before proceeding. Never bulldoze through multiple decisions at once.
+- **Explain all tradeoffs.** For every design decision, lay out the options and their tradeoffs clearly before the user chooses.
+- **No premature abstractions.** Don't over-engineer. Build exactly what is needed for the current chunk.
+
+## Learning Goals
+- Order book mechanics (price-time priority, matching engine)
+- Market making (bid-ask spread, inventory risk, adverse selection)
+- Bot design (strategy, pricing models, risk limits)
+- Real-time systems (WebSockets, event-driven architecture)
+- Probabilistic reasoning (expected value, Bayesian updating on card reveals)
+- PnL attribution and position tracking
+- Quant dev patterns (event sourcing, state machines, clean separation of game logic vs trading logic)
+
+## Tech Decisions (filled in as we decide)
+- Frontend: React
+- Backend: Node.js + TypeScript
+- Real-time: WebSockets via `ws` library (raw, no Socket.io)
+- State management: Zustand (migrate to Redux Toolkit if complexity demands it)
+- Order book: Price-level map with FIFO queues (price-time priority)
+- Timer: Hybrid — fixed timer per phase, player can fast-forward
+- Order types: Limit orders + Market orders
+
+## Architecture
+Frontend (React) <--WebSocket--> Backend (TBD)
+Backend owns: game engine, order book, matching engine, bots, PnL
+Frontend owns: rendering only — dumb view of server state
+
+## Games Implemented
+- [ ] Card Sum (5 cards, reveal one at a time, trade the sum)
+
+## Bot Roster
+- [ ] Aggressive Market Maker
+- [ ] Aggressive Market Taker
+- [ ] Contrarian Trader
+- [ ] Passive Trader
+- [ ] Hedge Trader
+- More TBD
+
+## Build Log
+Chunks completed will be listed here as we go.

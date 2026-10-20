@@ -1,0 +1,13 @@
+{
+  "name": "click-trading",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Market making practice platform — quant trader/dev learning tool",
+  "workspaces": [
+    "shared",
+    "server"
+  ],
+  "scripts": {
+    "demo": "npm run demo --workspace=server"
+  }
+}
