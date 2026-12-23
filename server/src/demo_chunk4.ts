@@ -138,7 +138,7 @@ section('SCENARIO 5 — A stale quote, settled at the true sum');
   console.log(`  Maker sells 5 @ 34 when EV is ${ev.toFixed(2)}: expected PnL ${expected.toFixed(2)}`);
 
   while (game.getState().phase !== 'settlement') game.fastForward();
-  const final = tracker.getSnapshot('maker', game.getState().trueSum).totalPnL;
+  const final = tracker.getSnapshot('maker', game.getState().trueSum!).totalPnL;
   assert.equal(final, 25);
   console.log(`  Low cards follow, the sum is 29: actual PnL +${final.toFixed(2)}`);
   console.log('  A bad trade that made money. Judge trades by EV, not by outcome.');

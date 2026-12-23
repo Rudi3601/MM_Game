@@ -243,6 +243,18 @@ export class OrderBook {
   }
 
 
+  /**
+   * Cancel every resting order and return them. Leaves the book empty.
+   * Used when a trading window closes (Decision 12). Exchanges call this a
+   * "mass cancel".
+   */
+  cancelAll(): Order[] {
+    const orders = Array.from(this.ordersById.values());
+    orders.forEach(order => this.cancelOrder(order.id));
+    return orders;
+  }
+
+
   // ===========================================================================
   // QUERY METHODS
   // ===========================================================================

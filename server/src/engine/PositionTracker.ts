@@ -36,13 +36,8 @@ interface Account {
 export class PositionTracker {
   private accounts: Map<string, Account> = new Map();
 
-  // Fallback mark price for when the book is one-sided and has no mid.
-  private lastTradePrice: number | null = null;
-
   /** Update both participants of a trade. Call once per Trade, in order. */
   applyTrade(trade: Trade): void {
-    this.lastTradePrice = trade.price;
-
     // Self-trade: buying from yourself changes neither position nor cash.
     if (trade.aggressorId === trade.passiveId) return;
 
@@ -57,18 +52,15 @@ export class PositionTracker {
   /**
    * Current position and PnL for one participant.
    *
-   * @param mid  The book's mid, or null if the book is one-sided. When null we
-   *             mark to the last trade price. At settlement, pass the true sum:
-   *             that is what each unit turned out to be worth.
+   * @param mark  What one unit is worth right now. Choosing it is the caller's
+   *              job (see GameSession.sendPosition); this class only does the
+   *              accounting.
    */
-  getSnapshot(ownerId: string, mid: number | null): PositionSnapshot {
+  getSnapshot(ownerId: string, mark: number): PositionSnapshot {
     const account = this.accounts.get(ownerId);
     if (!account) {
       return { position: 0, realizedPnL: 0, unrealizedPnL: 0, totalPnL: 0 };
     }
-
-    // An account only exists after a trade, so lastTradePrice is set here.
-    const mark = mid ?? this.lastTradePrice!;
 
     // The sign of `position` handles shorts: negative position × falling
     // price = positive PnL.

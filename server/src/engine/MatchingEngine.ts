@@ -107,6 +107,36 @@ export class MatchingEngine {
   }
 
 
+  /**
+   * Would this order trade against a resting order from the same owner?
+   *
+   * Walks the opposite side exactly as matching would, but changes nothing.
+   * It stops where the order would be filled, so an order that is used up by
+   * other people's quotes before reaching your own is still allowed.
+   *
+   * Exchanges call this "self-match prevention". Trading with yourself prints
+   * volume and a price without any real change of ownership (a "wash trade"),
+   * which is illegal in real markets.
+   */
+  wouldSelfTrade(order: Order): boolean {
+    const oppositeSide: Side = order.side === 'bid' ? 'ask' : 'bid';
+    let remaining = order.size - order.filled;
+
+    for (const { price } of this.book.getDepth(oppositeSide, Infinity)) {
+      const crosses = order.price === null // market orders cross everything
+        || (order.side === 'bid' ? order.price >= price : order.price <= price);
+      if (!crosses) return false;
+
+      for (const resting of this.book.getOrdersAtLevel(oppositeSide, price)) {
+        if (resting.ownerId === order.ownerId) return true;
+        remaining -= resting.size - resting.filled;
+        if (remaining <= 0) return false;
+      }
+    }
+    return false;
+  }
+
+
   // ===========================================================================
   // LIMIT ORDER MATCHING
   // ===========================================================================

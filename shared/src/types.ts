@@ -351,7 +351,29 @@ export interface MsgPositionUpdate {
   totalPnL: number;        // realizedPnL + unrealizedPnL
 }
 
+/**
+ * Sent whenever one of the player's OWN orders changes: accepted, filled or
+ * cancelled. This is how the client learns an order's id, which it needs in
+ * order to cancel. Exchanges call this private feed "execution reports", as
+ * opposed to the public market data feed.
+ */
+export interface MsgOrderUpdate {
+  type: 'OrderUpdate';
+  order: Order;
+}
+
+/** Sent when a request is refused, e.g. bad input or trading is closed. */
+export interface MsgRejected {
+  type: 'Rejected';
+  reason: string;
+}
+
 // --- Client → Server ---
+
+/** Player starts the game, or deals a new one after settlement. */
+export interface MsgStartGame {
+  type: 'StartGame';
+}
 
 /** Player places a new order. */
 export interface MsgPlaceOrder {
@@ -379,9 +401,12 @@ export type ServerMessage =
   | MsgOrderBookDelta
   | MsgTradeExecuted
   | MsgGameStateUpdate
-  | MsgPositionUpdate;
+  | MsgPositionUpdate
+  | MsgOrderUpdate
+  | MsgRejected;
 
 export type ClientMessage =
+  | MsgStartGame
   | MsgPlaceOrder
   | MsgCancelOrder
   | MsgFastForward;

@@ -13,9 +13,8 @@
 //   2. Reducing it: PnL is realized, average price does not move
 //   3. Flipping long → short in a single trade
 //   4. Covering a short back to flat
-//   5. One-sided book: marks to the last trade price
-//   6. Self-trade: no effect on position or PnL
-//   7. Market maker: earning the spread, then getting stuck with inventory
+//   5. Self-trade: no effect on position or PnL
+//   6. Market maker: earning the spread, then getting stuck with inventory
 // =============================================================================
 
 import { strict as assert } from 'assert';
@@ -55,7 +54,7 @@ function trade(buyer: string, seller: string, size: number, price: number): void
 /** Print a participant's state and assert it matches what we worked out by hand. */
 function check(
   ownerId: string,
-  mark: number | null,
+  mark: number,
   expected: { position: number; avg: number | null; realized: number; unrealized: number },
 ): void {
   const s = tracker.getSnapshot(ownerId, mark);
@@ -109,26 +108,21 @@ trade('player', 'bot', 3, 34);
 check('player', 34, { position: 0, avg: null, realized: 29, unrealized: 0 });
 check('bot', 34, { position: 0, avg: null, realized: -29, unrealized: 0 });
 
-section('SCENARIO 5 — One-sided book: mark to last trade price');
+section('SCENARIO 5 — Self-trade: long 2 @ 30, then buy 5 @ 40 from yourself');
+// GameSession now rejects these; this checks the tracker is safe regardless.
 tracker = new PositionTracker();
 trade('player', 'bot', 2, 30);
-trade('other', 'bot', 1, 32);
-assert.equal(book.getMid(), null);
-// No mid, so mark = 32 (last trade): 2 × (32 - 30) = 4
-check('player', book.getMid(), { position: 2, avg: 30, realized: 0, unrealized: 4 });
-
-section('SCENARIO 6 — Self-trade: player buys 5 @ 40 from themselves');
 trade('player', 'player', 5, 40);
 check('player', 32, { position: 2, avg: 30, realized: 0, unrealized: 4 });
 
-section('SCENARIO 7 — Market maker quotes 32 / 34');
+section('SCENARIO 6 — Market maker quotes 32 / 34');
 tracker = new PositionTracker();
 send('maker', 'bid', 10, 32);
 send('maker', 'ask', 10, 34);
 send('taker', 'ask', 4, null); // taker sells to the maker at 32
 send('taker', 'bid', 4, null); // taker buys from the maker at 34
 console.log('  Balanced flow: the maker earns the full spread, 4 × 2 = 8');
-check('maker', book.getMid(), { position: 0, avg: null, realized: 8, unrealized: 0 });
+check('maker', book.getMid()!, { position: 0, avg: null, realized: 8, unrealized: 0 });
 
 send('taker', 'ask', 6, null); // one-way flow: the maker is now long 6 @ 32
 console.log('\n  One-way selling, then the cards settle at a true sum of 29');

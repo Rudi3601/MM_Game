@@ -184,8 +184,8 @@ OrderBook
 **Reason:** A market maker manages net inventory, not individual lots. Total PnL is identical under both methods; only the split between realized and unrealized differs.
 
 **Supporting choices:**
-- **Mark price:** open positions are marked to the mid. If the book is one-sided there is no mid, so the last trade price is used.
-- **Self-trades:** ignored by the tracker. Buying from yourself changes neither position nor cash. The matching engine still allows them; preventing them is a separate, open decision.
+- **Mark price:** open positions are marked to the mid. If the book is one-sided there is no mid, so the last trade price is used. *(Fallback replaced by Decision 14.)*
+- **Self-trades:** ignored by the tracker. Buying from yourself changes neither position nor cash. *(Now rejected before matching, see Decision 14.)*
 - **`Trade.aggressorSide`:** added to the trade record, because PnL cannot be computed without knowing who bought.
 
 ---
@@ -226,3 +226,65 @@ OrderBook
 - Five trading windows of 30 seconds, with 0 to 4 cards showing, each followed by a 3-second reveal.
 - No trading after the fifth card, because the sum is then known.
 - Fast-forward skips the rest of the current trading or reveal phase.
+
+---
+
+## Decision 12 — Resting Orders on a Reveal
+
+**Question:** What happens to resting orders when a card is revealed?
+
+**Options:**
+
+| | Option A: Keep them | Option B: Cancel them all |
+|---|---|---|
+| **Pros** | Stale quotes can be picked off, which teaches adverse selection directly | Fair to a human facing fast bots; simple; every window starts clean |
+| **Cons** | Punishes slow reactions more than bad pricing | No stale-quote risk across reveals |
+
+**Decision: Option B (Cancel them all)**
+**Reason:** Each trading window starts with a new, empty book. Orders are accepted only while trading is open. Positions and PnL carry over until settlement, so inventory risk across reveals remains.
+
+---
+
+## Decision 13 — Sessions and Protocol
+
+**Question:** Do connected clients share one game?
+
+**Options:**
+
+| | Option A: One game per connection | Option B: One shared game |
+|---|---|---|
+| **Pros** | No accounts or lobby needed; start and fast-forward affect only you | Multiplayer |
+| **Cons** | Disconnecting or refreshing loses the game | Needs player identity, and rules for who controls the clock |
+
+**Decision: Option A (One game per connection)**
+**Reason:** This is a practice tool for one player against bots.
+
+**Supporting choices:**
+- **New messages:** `OrderUpdate` (the player needs order ids to cancel), `Rejected`, and `StartGame`.
+- **Order limits:** prices are whole numbers (tick size 1); size is 1 to 100.
+- **PnL resets** when a new game is dealt.
+- **Local only:** the server listens on 127.0.0.1.
+
+---
+
+## Decision 14 — Mark Price Fallback and Self-Trades
+
+**Question 1:** What is an open position worth when the book has no mid?
+
+| | Option A: Last trade price | Option B: Current EV |
+|---|---|---|
+| **Pros** | Uses only market data | Always available; cannot be moved by trading |
+| **Cons** | Overpaying raises your own mark, so a loss shows as a profit | Shows model value rather than a price you could trade at |
+
+**Decision: Option B (Current EV)**
+**Reason:** Books are empty after every reveal (Decision 12), so the fallback is used often. In testing, buying at 40 with the EV near 36 displayed a total PnL of +32. The order is now: true sum at settlement, then mid, then EV.
+
+**Question 2:** What happens when an order would trade against its owner's own resting order?
+
+| | Option A: Allow it | Option B: Reject the new order | Option C: Cancel the resting order |
+|---|---|---|---|
+| **Pros** | Nothing to build | Simple; nothing changes without the player asking | Lets the new order through |
+| **Cons** | Prints fake volume and prices | Player must cancel first | Silently removes a quote |
+
+**Decision: Option B (Reject the new order)**
+**Reason:** It is the most predictable. An order is rejected only if it would actually reach the owner's quote; if other quotes fill it first, it is allowed.

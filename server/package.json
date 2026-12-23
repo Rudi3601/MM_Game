@@ -4,16 +4,20 @@
   "private": true,
   "description": "Game engine, order book, matching engine, and bots",
   "scripts": {
+    "start": "ts-node -r tsconfig-paths/register src/index.ts",
     "demo": "ts-node -r tsconfig-paths/register src/demo.ts",
     "demo:chunk2": "ts-node -r tsconfig-paths/register src/demo_chunk2.ts",
     "demo:chunk3": "ts-node -r tsconfig-paths/register src/demo_chunk3.ts",
-    "demo:chunk4": "ts-node -r tsconfig-paths/register src/demo_chunk4.ts"
+    "demo:chunk4": "ts-node -r tsconfig-paths/register src/demo_chunk4.ts",
+    "demo:chunk5": "ts-node -r tsconfig-paths/register src/demo_chunk5.ts"
   },
   "dependencies": {
-    "@click-trading/shared": "*"
+    "@click-trading/shared": "*",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
+    "@types/ws": "^8.18.2",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^5.4.0"
