@@ -411,8 +411,8 @@ export type GamePhase = 'waiting' | 'trading' | 'revealing' | 'settlement';
  *
  * TRADING VALUE:
  *   Ace = 1, 2–10 = face value, Jack/Queen/King = 10.
- *   This gives an average card value of 88/13 ≈ 6.77.
- *   Expected sum of 5 cards = 5 × 6.77 ≈ 33.85.
+ *   This gives an average card value of 85/13 ≈ 6.54.
+ *   Expected sum of 5 cards = 5 × 85/13 ≈ 32.69.
  *
  *   This is the pre-game fair value. A rational market maker quotes
  *   around this value before any information is revealed.

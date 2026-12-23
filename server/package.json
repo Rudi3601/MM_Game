@@ -6,7 +6,8 @@
   "scripts": {
     "demo": "ts-node -r tsconfig-paths/register src/demo.ts",
     "demo:chunk2": "ts-node -r tsconfig-paths/register src/demo_chunk2.ts",
-    "demo:chunk3": "ts-node -r tsconfig-paths/register src/demo_chunk3.ts"
+    "demo:chunk3": "ts-node -r tsconfig-paths/register src/demo_chunk3.ts",
+    "demo:chunk4": "ts-node -r tsconfig-paths/register src/demo_chunk4.ts"
   },
   "dependencies": {
     "@click-trading/shared": "*"

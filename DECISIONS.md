@@ -187,3 +187,42 @@ OrderBook
 - **Mark price:** open positions are marked to the mid. If the book is one-sided there is no mid, so the last trade price is used.
 - **Self-trades:** ignored by the tracker. Buying from yourself changes neither position nor cash. The matching engine still allows them; preventing them is a separate, open decision.
 - **`Trade.aggressorSide`:** added to the trade record, because PnL cannot be computed without knowing who bought.
+
+---
+
+## Decision 10 — Dealing Method
+
+**Question:** Are the five cards drawn with or without replacement?
+
+**Options:**
+
+| | Option A: Single deck, no replacement | Option B: Independent draws (with replacement) |
+|---|---|---|
+| **Description** | Five cards from one 52-card deck | Each card drawn from a full deck |
+| **Hidden card value** | Changes with every reveal | Always 85/13 ≈ 6.54 |
+| **Pros** | Reveals carry information about hidden cards; real Bayesian updating | Easier mental maths |
+| **Cons** | Harder to price quickly | Reveals say nothing about the hidden cards |
+
+**Decision: Option A (Single deck, no replacement)**
+**Reason:** Bayesian updating is a core learning goal. Example: a King on the first reveal lowers each remaining card from 6.54 to 6.47, while the expected sum rises from 32.69 to 35.88.
+
+---
+
+## Decision 11 — Round Structure and Clock
+
+**Question:** How does a round progress, and what drives the timer?
+
+**Options for the clock:**
+
+| | Option A: Game owns a `setInterval` | Option B: Server calls `tick()` |
+|---|---|---|
+| **Pros** | Self-contained | Deterministic; a full round can be tested instantly |
+| **Cons** | Tests must wait in real time or fake the timers | The server must remember to call it |
+
+**Decision: Option B (Server calls `tick()` once a second)**
+**Reason:** Injecting the clock keeps the game logic pure and testable, as in backtesting systems.
+
+**Round structure (defaults, easy to change):**
+- Five trading windows of 30 seconds, with 0 to 4 cards showing, each followed by a 3-second reveal.
+- No trading after the fifth card, because the sum is then known.
+- Fast-forward skips the rest of the current trading or reveal phase.
