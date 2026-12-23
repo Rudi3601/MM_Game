@@ -29,6 +29,7 @@ A browser-based click trading platform where the user practices market making ag
 - Order book: Price-level map with FIFO queues (price-time priority)
 - Timer: Hybrid — fixed timer per phase, player can fast-forward
 - Order types: Limit orders + Market orders
+- PnL accounting: Average cost, marked to mid (last trade price if the book is one-sided)
 
 ## Architecture
 Frontend (React) <--WebSocket--> Backend (TBD)
@@ -48,3 +49,6 @@ Frontend owns: rendering only — dumb view of server state
 
 ## Build Log
 Chunks completed will be listed here as we go.
+- [x] Chunk 1: Order book (`server/src/engine/OrderBook.ts`)
+- [x] Chunk 2: Matching engine (`server/src/engine/MatchingEngine.ts`)
+- [x] Chunk 3: Position and PnL tracking, average cost (`server/src/engine/PositionTracker.ts`)

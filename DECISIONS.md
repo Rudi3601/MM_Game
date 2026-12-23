@@ -164,3 +164,26 @@ OrderBook
 
 **Decision: Option A (`ws`)**
 **Reason:** The message protocol (what gets sent, what format, snapshot vs delta, heartbeat ping/pong) is one of the most important things to understand. `ws` keeps the entire protocol visible and in your hands. Real market data protocols (Nasdaq ITCH, CME MDP 3.0, FIX) have no magic — they are carefully specified binary or text formats. Designing our own JSON protocol with `ws` teaches the same discipline.
+
+---
+
+## Decision 9 — PnL Accounting Method
+
+**Question:** When a trade reduces a position, which entry price is the realized PnL measured against?
+
+**Options:**
+
+| | Option A: Average cost | Option B: FIFO lots |
+|---|---|---|
+| **Description** | One running average entry price per participant | Queue of open lots; each closing trade consumes the oldest lot first |
+| **State per participant** | Position, average price, realized PnL | Position, realized PnL, and a list of every open lot |
+| **Pros** | Simple, O(1) per trade; matches how a market maker thinks (net inventory at an average price) | Per-lot detail: which entry was closed by which exit, and holding time |
+| **Cons** | Loses the link between individual entries and exits | More bookkeeping; a single trade can close many lots |
+
+**Decision: Option A (Average cost)**
+**Reason:** A market maker manages net inventory, not individual lots. Total PnL is identical under both methods; only the split between realized and unrealized differs.
+
+**Supporting choices:**
+- **Mark price:** open positions are marked to the mid. If the book is one-sided there is no mid, so the last trade price is used.
+- **Self-trades:** ignored by the tracker. Buying from yourself changes neither position nor cash. The matching engine still allows them; preventing them is a separate, open decision.
+- **`Trade.aggressorSide`:** added to the trade record, because PnL cannot be computed without knowing who bought.

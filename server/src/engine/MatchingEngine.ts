@@ -370,6 +370,7 @@ export class MatchingEngine {
       size,
       aggressorOrderId: aggressor.id,
       aggressorId: aggressor.ownerId,
+      aggressorSide: aggressor.side,
       passiveOrderId: passive.id,
       passiveId: passive.ownerId,
       timestamp: Date.now(),

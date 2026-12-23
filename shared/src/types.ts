@@ -240,6 +240,14 @@ export interface Trade {
   /** Owner of the aggressor order ("player" or bot id). */
   aggressorId: string;
 
+  /**
+   * Which side the aggressor was on: 'bid' = they bought, 'ask' = they sold.
+   * The passive side always did the opposite. Without this, nobody reading
+   * the trade could tell buyer from seller, so positions couldn't be computed.
+   * Real feeds publish the same thing as the "aggressor side" of a print.
+   */
+  aggressorSide: Side;
+
   /** ID of the resting order that got hit. */
   passiveOrderId: string;
 
