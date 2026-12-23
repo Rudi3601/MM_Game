@@ -329,15 +329,24 @@ export interface MsgTradeExecuted {
  * - A card is revealed
  * - The phase changes (trading → revealing → settlement)
  * - The timer ticks
- * - EV is updated after a reveal
+ *
+ * There is deliberately no live EV here (Decision 16). Working it out is the
+ * player's job, and anything sent to a browser can be read in DevTools, so
+ * hiding it in the UI would not be enough.
  */
 export interface MsgGameStateUpdate {
   type: 'GameStateUpdate';
   phase: GamePhase;
   revealedCards: Card[];
   hiddenCount: number;
-  currentEV: number;
   timerSeconds: number;
+  /** The final sum. Null until settlement. */
+  trueSum: number | null;
+  /**
+   * The EV during each trading window: index 0 = no cards shown, and so on.
+   * Null until settlement.
+   */
+  evHistory: number[] | null;
 }
 
 /**
@@ -346,9 +355,15 @@ export interface MsgGameStateUpdate {
 export interface MsgPositionUpdate {
   type: 'PositionUpdate';
   position: number;        // + = long (net buyer), - = short (net seller)
-  realizedPnL: number;     // locked-in profit from closed trades
-  unrealizedPnL: number;   // mark-to-market on open position using current mid
-  totalPnL: number;        // realizedPnL + unrealizedPnL
+  averagePrice: number | null;   // average entry price; null when flat
+  realizedPnL: number;           // locked-in profit from closed trades
+  /**
+   * Mark-to-market on the open position, using the current mid (or the true
+   * sum at settlement). Null when there is a position but no mid: valuing it at
+   * the EV instead would let the player work the EV out from their PnL.
+   */
+  unrealizedPnL: number | null;
+  totalPnL: number | null;       // realizedPnL + unrealizedPnL, or null
 }
 
 /**
@@ -435,9 +450,9 @@ export type GamePhase = 'waiting' | 'trading' | 'revealing' | 'settlement';
  * A single playing card.
  *
  * TRADING VALUE:
- *   Ace = 1, 2–10 = face value, Jack/Queen/King = 10.
- *   This gives an average card value of 85/13 ≈ 6.54.
- *   Expected sum of 5 cards = 5 × 85/13 ≈ 32.69.
+ *   Ace = 1, 2–10 = face value, Jack = 11, Queen = 12, King = 13.
+ *   This gives an average card value of 91/13 = 7.
+ *   Expected sum of 5 cards = 5 × 7 = 35.
  *
  *   This is the pre-game fair value. A rational market maker quotes
  *   around this value before any information is revealed.
@@ -446,12 +461,12 @@ export type GamePhase = 'waiting' | 'trading' | 'revealing' | 'settlement';
 export interface Card {
   suit: 'hearts' | 'diamonds' | 'clubs' | 'spades';
   rank: 'A' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10' | 'J' | 'Q' | 'K';
-  value: number;  // pre-computed trading value (J/Q/K = 10, A = 1)
+  value: number;  // pre-computed trading value (A = 1, J = 11, Q = 12, K = 13)
 }
 
 /**
- * Complete snapshot of the current game state.
- * Sent inside MsgGameStateUpdate.
+ * Complete snapshot of the current game state, as the server and bots see it.
+ * The player gets MsgGameStateUpdate instead, which leaves out the live EV.
  */
 export interface GameState {
   phase: GamePhase;

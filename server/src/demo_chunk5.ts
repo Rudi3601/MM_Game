@@ -38,8 +38,8 @@ function describe(m: ServerMessage): string {
     case 'OrderBookDelta':    return `${m.side} ${m.price}: ${m.totalSize} units`;
     case 'TradeExecuted':     return `${m.trade.size} @ ${m.trade.price}, aggressor ${m.trade.aggressorId}`;
     case 'OrderUpdate':       return `${m.order.id} ${m.order.status} ${m.order.filled}/${m.order.size}`;
-    case 'GameStateUpdate':   return `${m.phase}, ${m.revealedCards.length} shown, EV ${m.currentEV.toFixed(2)}, ${m.timerSeconds}s`;
-    case 'PositionUpdate':    return `position ${m.position}, total PnL ${m.totalPnL.toFixed(2)}`;
+    case 'GameStateUpdate':   return `${m.phase}, ${m.revealedCards.length} shown, ${m.timerSeconds}s, true sum ${m.trueSum ?? 'hidden'}`;
+    case 'PositionUpdate':    return `position ${m.position}, total PnL ${m.totalPnL?.toFixed(2) ?? 'unknown'}`;
     case 'Rejected':          return m.reason;
   }
 }
@@ -51,7 +51,7 @@ function describe(m: ServerMessage): string {
 function testSession(): void {
   const deck = createDeck();
   const pick = (rank: Card['rank']) => deck.find(c => c.rank === rank)!;
-  const deal = [pick('K'), pick('3'), pick('7'), pick('A'), pick('8')]; // sum 29
+  const deal = [pick('K'), pick('3'), pick('7'), pick('A'), pick('8')]; // sum 32
 
   let inbox: ServerMessage[] = [];
   const session = new GameSession(m => inbox.push(m), () => new CardGame(deal));
@@ -93,9 +93,9 @@ function testSession(): void {
   assert.deepEqual(last(got, 'OrderBookSnapshot').asks, []);
   assert.equal(last(got, 'GameStateUpdate').phase, 'revealing');
   assert.equal(last(got, 'PositionUpdate').position, 4); // position survives
-  // Empty book, so marked to EV: 4 × (35.88 - 32), not the last trade price.
-  const evAfterKing = 10 + 4 * 330 / 51;
-  assertClose(last(got, 'PositionUpdate').totalPnL, 4 * (evAfterKing - 32));
+  // Empty book, so there is no fair way to value it without leaking the EV.
+  assert.equal(last(got, 'PositionUpdate').unrealizedPnL, null);
+  assert.equal(last(got, 'PositionUpdate').averagePrice, 32);
 
   session.placeOrder(PLAYER_ID, { side: 'bid', orderType: 'limit', price: 35, size: 1 });
   assert.equal(last(drain(), 'Rejected').reason, 'Trading is closed');
@@ -114,8 +114,8 @@ function testSession(): void {
   session.placeOrder(PLAYER_ID, { side: 'bid', orderType: 'market', price: null, size: 1 });
   got = drain();
   assert.equal(last(got, 'TradeExecuted').trade.passiveOrderId, botOrderId); // it was live
-  // Overpaying at 40 must cost money: 1 × (35.88 - 40) on top of the above.
-  assertClose(last(got, 'PositionUpdate').totalPnL, 4 * (evAfterKing - 32) + (evAfterKing - 40));
+  // Overpaying at 40 must not show up as a profit.
+  assert.equal(last(got, 'PositionUpdate').totalPnL, null);
 
   console.log('\n  Book: bot asks 4 @ 40, then the player asks 5 @ 41');
   const selfTrade = 'Order would trade against your own order';
@@ -129,12 +129,21 @@ function testSession(): void {
   session.placeOrder(PLAYER_ID, { side: 'bid', orderType: 'limit', price: 41, size: 4 });
   assert.equal(last(drain(), 'TradeExecuted').trade.size, 4); // 4 stops at 40: allowed
 
-  section('SCENARIO 4 — Settle at the true sum of 29, then a new game');
+  section('SCENARIO 4 — Settle at the true sum of 32, then a new game');
   for (let i = 0; i < 8; i++) session.fastForward();
   got = drain();
-  assert.equal(last(got, 'GameStateUpdate').phase, 'settlement');
-  // Long 4 @ 32 and 5 @ 40, worth 29 each: 4 × -3 + 5 × -11 = -67
-  assertClose(last(got, 'PositionUpdate').totalPnL, -67);
+  // The EV and true sum stay hidden in every message before settlement.
+  for (const m of got.slice(0, -2)) {
+    if (m.type === 'GameStateUpdate') assert.ok(m.trueSum === null && m.evHistory === null);
+    assert.equal(JSON.stringify(m).includes('currentEV'), false);
+  }
+  const settled = last(got, 'GameStateUpdate');
+  assert.equal(settled.phase, 'settlement');
+  assert.equal(settled.trueSum, 32);
+  assert.deepEqual(settled.evHistory!.map(ev => ev.toFixed(2)),
+    ['35.00', '40.53', '36.88', '36.92', '31.08']);
+  // Long 4 @ 32 and 5 @ 40, worth 32 each: 4 × 0 + 5 × -8 = -40
+  assertClose(last(got, 'PositionUpdate').totalPnL!, -40);
   session.startGame();
   got = drain();
   assert.equal(last(got, 'GameStateUpdate').revealedCards.length, 0);
@@ -180,7 +189,8 @@ async function testSocket(): Promise<void> {
     send({ type: 'StartGame' });
     assert.equal((await next('GameStateUpdate')).timerSeconds, 30);
 
-    send({ type: 'PlaceOrder', side: 'bid', orderType: 'limit', price: 32, size: 3 });
+    // 20 is far below every bot's quote, so this level holds only our order.
+    send({ type: 'PlaceOrder', side: 'bid', orderType: 'limit', price: 20, size: 3 });
     const { order } = await next('OrderUpdate');
     assert.equal((await next('OrderBookDelta')).totalSize, 3);
 

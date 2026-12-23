@@ -6,7 +6,7 @@
 // Run with:  cd server && npm run demo:chunk4
 //
 // SCENARIOS TESTED (all asserted):
-//   1. The deck: 52 unique cards worth 340, and shuffling keeps them all
+//   1. The deck: 52 unique cards worth 364, and shuffling keeps them all
 //   2. EV: fresh deck, and after revealing a King
 //   3. EV is a martingale: on average, a reveal doesn't move it
 //   4. A full round: phases, timer, fast-forward, no leaked cards
@@ -37,7 +37,7 @@ section('SCENARIO 1 — The deck');
 {
   const total = deck.reduce((sum, c) => sum + c.value, 0);
   assert.equal(new Set(deck.map(name)).size, 52);
-  assert.equal(total, 340);
+  assert.equal(total, 364);
   assert.deepEqual(shuffle(deck).map(name).sort(), deck.map(name).sort());
   console.log(`  52 unique cards, total ${total}, average ${(total / 52).toFixed(4)}`);
 }
@@ -46,9 +46,9 @@ section('SCENARIO 2 — Reveal a King from a fresh deck');
 {
   const before = expectedSum([], 5);
   const after = expectedSum([card('K', 'spades')], 4);
-  assertClose(before, 5 * 340 / 52);
-  assertClose(after, 10 + 4 * 330 / 51);
-  console.log(`  Each hidden card: ${(340 / 52).toFixed(2)} → ${(330 / 51).toFixed(2)}  (down)`);
+  assertClose(before, 5 * 364 / 52);
+  assertClose(after, 13 + 4 * 351 / 51);
+  console.log(`  Each hidden card: ${(364 / 52).toFixed(2)} → ${(351 / 51).toFixed(2)}  (down)`);
   console.log(`  Expected sum:     ${before.toFixed(2)} → ${after.toFixed(2)}  (up)`);
 }
 
@@ -65,7 +65,7 @@ section('SCENARIO 3 — On average, a reveal does not move the EV');
   console.log(`  But any one card can move it: ${Math.min(...nextEVs).toFixed(2)} to ${Math.max(...nextEVs).toFixed(2)}`);
 }
 
-// A fixed deal, so the rounds below are the same every time. True sum = 29.
+// A fixed deal, so the rounds below are the same every time. True sum = 32.
 const deal = [
   card('K', 'spades'), card('3', 'hearts'), card('7', 'clubs'),
   card('A', 'diamonds'), card('8', 'spades'),
@@ -110,8 +110,8 @@ section('SCENARIO 4 — A full round');
 
   const end = game.getState();
   assert.equal(end.phase, 'settlement');
-  assert.equal(end.trueSum, 29);
-  assertClose(end.currentEV, 29);
+  assert.equal(end.trueSum, 32);
+  assertClose(end.currentEV, 32);
   game.fastForward(); // settlement is final
   assert.equal(game.getState().phase, 'settlement');
   console.log(`  Settlement: true sum = ${end.trueSum}`);
@@ -123,24 +123,24 @@ section('SCENARIO 5 — A stale quote, settled at the true sum');
   const tracker = new PositionTracker();
   game.start();
 
-  // The maker quotes an ask at 34, above the opening EV of 32.69. The King is
-  // revealed, EV jumps to 35.88, and the taker lifts the ask before it moves.
+  // The maker quotes an ask at 36, above the opening EV of 35. The King is
+  // revealed, EV jumps to 40.53, and the taker lifts the ask before it moves.
   game.fastForward();
   game.fastForward();
   const ev = game.getState().currentEV;
   tracker.applyTrade({
-    id: 'trd_demo', price: 34, size: 5, timestamp: 0,
+    id: 'trd_demo', price: 36, size: 5, timestamp: 0,
     aggressorOrderId: 'a', aggressorId: 'taker', aggressorSide: 'bid',
     passiveOrderId: 'p', passiveId: 'maker',
   });
   const expected = tracker.getSnapshot('maker', ev).totalPnL;
-  assertClose(expected, 5 * (34 - ev));
-  console.log(`  Maker sells 5 @ 34 when EV is ${ev.toFixed(2)}: expected PnL ${expected.toFixed(2)}`);
+  assertClose(expected, 5 * (36 - ev));
+  console.log(`  Maker sells 5 @ 36 when EV is ${ev.toFixed(2)}: expected PnL ${expected.toFixed(2)}`);
 
   while (game.getState().phase !== 'settlement') game.fastForward();
   const final = tracker.getSnapshot('maker', game.getState().trueSum!).totalPnL;
-  assert.equal(final, 25);
-  console.log(`  Low cards follow, the sum is 29: actual PnL +${final.toFixed(2)}`);
+  assert.equal(final, 20);
+  console.log(`  Low cards follow, the sum is 32: actual PnL +${final.toFixed(2)}`);
   console.log('  A bad trade that made money. Judge trades by EV, not by outcome.');
 }
 

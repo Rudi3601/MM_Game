@@ -407,6 +407,11 @@ export class OrderBook {
     return this.ordersById.get(orderId);
   }
 
+  /** All resting orders belonging to one participant, oldest first. */
+  getOrdersByOwner(ownerId: string): Order[] {
+    return Array.from(this.ordersById.values()).filter(o => o.ownerId === ownerId);
+  }
+
   /** Total number of resting orders in the book (both sides). */
   getTotalOrderCount(): number {
     return this.ordersById.size;

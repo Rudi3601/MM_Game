@@ -5,10 +5,12 @@
   "description": "Market making practice platform — quant trader/dev learning tool",
   "workspaces": [
     "shared",
-    "server"
+    "server",
+    "client"
   ],
   "scripts": {
     "start": "npm start --workspace=server",
+    "client": "npm run dev --workspace=client",
     "demo": "npm run demo --workspace=server"
   }
 }

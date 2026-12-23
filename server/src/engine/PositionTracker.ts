@@ -22,10 +22,14 @@
 //                For a market maker, this is where inventory risk shows up.
 // =============================================================================
 
-import { Trade, MsgPositionUpdate } from '@click-trading/shared';
+import { Trade } from '@click-trading/shared';
 
-/** The PnL numbers sent to clients, without the message's `type` field. */
-export type PositionSnapshot = Omit<MsgPositionUpdate, 'type'>;
+export interface PositionSnapshot {
+  position: number;       // + = long, - = short
+  realizedPnL: number;
+  unrealizedPnL: number;
+  totalPnL: number;       // realizedPnL + unrealizedPnL
+}
 
 interface Account {
   position: number;     // + = long, - = short

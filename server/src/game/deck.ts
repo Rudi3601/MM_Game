@@ -11,7 +11,9 @@ const RANKS: Card['rank'][] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10'
 
 function valueOf(rank: Card['rank']): number {
   if (rank === 'A') return 1;
-  if (rank === 'J' || rank === 'Q' || rank === 'K') return 10;
+  if (rank === 'J') return 11;
+  if (rank === 'Q') return 12;
+  if (rank === 'K') return 13;
   return Number(rank);
 }
 

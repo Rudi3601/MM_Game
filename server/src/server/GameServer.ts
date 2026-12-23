@@ -17,6 +17,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { ClientMessage } from '@click-trading/shared';
 import { GameSession, PLAYER_ID } from './GameSession';
 import { parseClientMessage } from './protocol';
+import { createBots } from '../bots/roster';
 
 const HEARTBEAT_MS = 30_000;
 
@@ -28,9 +29,13 @@ export function startServer(port: number): WebSocketServer {
 }
 
 function handleConnection(socket: WebSocket): void {
-  const session = new GameSession(msg => {
-    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
-  });
+  const session = new GameSession(
+    msg => {
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
+    },
+    undefined, // a normal shuffled game
+    createBots(),
+  );
 
   const clock = setInterval(() => session.tick(), 1000);
 

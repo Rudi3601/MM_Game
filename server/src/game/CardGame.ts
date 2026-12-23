@@ -62,7 +62,7 @@ export class CardGame {
     if (this.isTimed()) this.advance();
   }
 
-  /** Public view of the game. Safe to send to any client or bot. */
+  /** Everything public, plus the EV it implies. Never includes hidden cards. */
   getState(): GameState {
     const revealedCards = this.cards.slice(0, this.revealedCount);
     const hiddenCount = this.cards.length - this.revealedCount;
@@ -76,6 +76,14 @@ export class CardGame {
         ? this.cards.reduce((sum, card) => sum + card.value, 0)
         : null,
     };
+  }
+
+  /** The EV during each trading window. Null until settlement. */
+  getEVHistory(): number[] | null {
+    if (this.phase !== 'settlement') return null;
+    return this.cards.map((_, shown) =>
+      expectedSum(this.cards.slice(0, shown), this.cards.length - shown)
+    );
   }
 
   private isTimed(): boolean {

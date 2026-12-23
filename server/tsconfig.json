@@ -36,7 +36,7 @@
     //   applies the same path mapping at runtime.
     //
     // WHY AN ALIAS:
-    //   When we add the React client (Chunk 6), it also imports from
+    //   When we add the React client (Chunk 7), it also imports from
     //   '@click-trading/shared'. Both server and client use the same alias,
     //   so the import line looks identical in both — clean and consistent.
     "paths": {

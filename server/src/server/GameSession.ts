@@ -18,6 +18,7 @@ import { OrderBook } from '../engine/OrderBook';
 import { MatchingEngine } from '../engine/MatchingEngine';
 import { PositionTracker } from '../engine/PositionTracker';
 import { CardGame } from '../game/CardGame';
+import { Bot } from '../bots/Bot';
 
 export const PLAYER_ID = 'player';
 
@@ -36,10 +37,12 @@ export class GameSession {
   /**
    * @param send      Delivers a message to the player.
    * @param dealGame  Creates each new game. Tests pass one with known cards.
+   * @param bots      The bots at this table. They act in the order given.
    */
   constructor(
     private readonly send: (msg: ServerMessage) => void,
     private readonly dealGame: () => CardGame = () => new CardGame(),
+    private readonly bots: Bot[] = [],
   ) {
     this.game = this.dealGame();
   }
@@ -65,6 +68,7 @@ export class GameSession {
     this.game.start();
     this.sendGameState();
     this.sendPosition();
+    this.runBots();
   }
 
   /** Advance the clock one second. */
@@ -161,6 +165,25 @@ export class GameSession {
     }
     this.sendGameState();
     if (before !== after) this.sendPosition();
+    if (after === 'trading') this.runBots();
+  }
+
+  /**
+   * Let each bot act once. Bots run on the clock rather than reacting to every
+   * event, so a human has up to a second to hit a quote before it moves.
+   */
+  private runBots(): void {
+    const { currentEV } = this.game.getState();
+    for (const bot of this.bots) {
+      bot.act({
+        currentEV,
+        getBestLevel: side => this.book.getDepth(side, 1)[0] ?? null,
+        getPosition: () => this.tracker.getSnapshot(bot.id, currentEV).position,
+        getOpenOrders: () => this.book.getOrdersByOwner(bot.id),
+        placeOrder: request => this.placeOrder(bot.id, request),
+        cancelOrder: orderId => this.cancelOrder(bot.id, orderId),
+      });
+    }
   }
 
   private sendSnapshot(): void {
@@ -187,22 +210,32 @@ export class GameSession {
   }
 
   private sendGameState(): void {
-    const { phase, revealedCards, hiddenCount, currentEV, timerSeconds } = this.game.getState();
+    // currentEV stays on the server: the player has to work it out.
+    const { phase, revealedCards, hiddenCount, timerSeconds, trueSum } = this.game.getState();
     this.send({
       type: 'GameStateUpdate',
-      phase, revealedCards, hiddenCount, currentEV, timerSeconds,
+      phase, revealedCards, hiddenCount, timerSeconds, trueSum,
+      evHistory: this.game.getEVHistory(),
     });
   }
 
   private sendPosition(): void {
-    // Best available estimate of what a unit is worth, in order:
-    //   1. The true sum, once the game has settled.
-    //   2. The mid, while the book has both sides.
-    //   3. The EV. Not the last trade price: overpaying in an empty book would
-    //      then raise the mark and show a loss as a profit.
-    const { trueSum, currentEV } = this.game.getState();
-    const mark = trueSum ?? this.book.getMid() ?? currentEV;
-    this.send({ type: 'PositionUpdate', ...this.tracker.getSnapshot(PLAYER_ID, mark) });
+    // Value the position at the true sum once settled, otherwise at the mid.
+    const mark = this.game.getState().trueSum ?? this.book.getMid();
+    const { position, realizedPnL, unrealizedPnL, totalPnL } =
+      this.tracker.getSnapshot(PLAYER_ID, mark ?? 0);
+
+    // With no mark, an open position has no value we can show without giving
+    // the EV away. A flat position is worth 0 whatever the mark is.
+    const canValue = mark !== null || position === 0;
+    this.send({
+      type: 'PositionUpdate',
+      position,
+      averagePrice: this.tracker.getAveragePrice(PLAYER_ID),
+      realizedPnL,
+      unrealizedPnL: canValue ? unrealizedPnL : null,
+      totalPnL: canValue ? totalPnL : null,
+    });
   }
 
   private reject(reason: string): void {

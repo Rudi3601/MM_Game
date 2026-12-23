@@ -204,7 +204,7 @@ OrderBook
 | **Cons** | Harder to price quickly | Reveals say nothing about the hidden cards |
 
 **Decision: Option A (Single deck, no replacement)**
-**Reason:** Bayesian updating is a core learning goal. Example: a King on the first reveal lowers each remaining card from 6.54 to 6.47, while the expected sum rises from 32.69 to 35.88.
+**Reason:** Bayesian updating is a core learning goal. Example: a King on the first reveal lowers each remaining card from 6.54 to 6.47, while the expected sum rises from 32.69 to 35.88. *(Numbers predate the card values in Decision 17.)*
 
 ---
 
@@ -277,7 +277,7 @@ OrderBook
 | **Cons** | Overpaying raises your own mark, so a loss shows as a profit | Shows model value rather than a price you could trade at |
 
 **Decision: Option B (Current EV)**
-**Reason:** Books are empty after every reveal (Decision 12), so the fallback is used often. In testing, buying at 40 with the EV near 36 displayed a total PnL of +32. The order is now: true sum at settlement, then mid, then EV.
+**Reason:** Books are empty after every reveal (Decision 12), so the fallback is used often. In testing, buying at 40 with the EV near 36 displayed a total PnL of +32. The order is now: true sum at settlement, then mid, then EV. *(The EV fallback is replaced by Decision 16.)*
 
 **Question 2:** What happens when an order would trade against its owner's own resting order?
 
@@ -288,3 +288,104 @@ OrderBook
 
 **Decision: Option B (Reject the new order)**
 **Reason:** It is the most predictable. An order is rejected only if it would actually reach the owner's quote; if other quotes fill it first, it is allowed.
+
+---
+
+## Decision 15 — Market-Making Bot Strategy
+
+**Question:** How does the market-making bot set its quotes?
+
+**Options:**
+
+| | Option A: Fixed spread | Option B: Inventory skew | Option C: Avellaneda-Stoikov |
+|---|---|---|---|
+| **Description** | Always EV ± half-spread | Shift both quotes against its position | Skew and spread derived from inventory, volatility and time left |
+| **Pros** | Simplest | Manages inventory risk; easy to follow | Closest to the research |
+| **Cons** | Keeps buying from a one-way seller | Quotes hint at its position | Harder to tune and reason about |
+
+**Decision: Option B (Inventory skew)**
+**Reason:** It manages inventory the way a real desk does, and lets the player practise reading a position from quotes. Option C can be added later as a tougher opponent.
+
+**Supporting choices (defaults in `MarketMakerBot.ts`):**
+- Half-spread 1, skew 0.1 per unit, 5 units per side.
+- Hard position limit of 20: the quote that would exceed it shrinks, then disappears.
+- Bots act when a window opens and then once a second, using only public information and their own position.
+- A quote that is already correct is left in place, to keep its time priority.
+
+---
+
+## Decision 16 — Showing the EV to the Player
+
+**Question:** Does the trading screen show the EV?
+
+**Options:**
+
+| | Option A: Always show | Option B: Hide until settlement | Option C: Hide, with a reveal button |
+|---|---|---|---|
+| **Pros** | Easiest to play | Forces real pricing practice; clear feedback at the end | Practice by default, with help available |
+| **Cons** | Copying a number, not learning to price | No help when stuck | Tempting to press |
+
+**Decision: Option B (Hide until settlement)**
+**Reason:** Working out the EV under time pressure is the skill being trained.
+
+**Supporting choices:**
+- **Enforced on the server:** the EV is not sent before settlement, because anything sent to a browser is visible in DevTools.
+- **PnL:** with an open position and no mid, unrealized and total PnL are blank. Valuing at the EV would give it away.
+- **Feedback:** the player can type an EV estimate in each window. Settlement compares them with the true values. Estimates stay in the browser.
+- **Fixed ladder:** every possible price (6 to 64) has a permanent row, so prices never move under the cursor.
+
+---
+
+## Decision 17 — Card Values
+
+**Question:** What are the face cards worth?
+
+| | Option A: J, Q, K = 10 | Option B: J = 11, Q = 12, K = 13 |
+|---|---|---|
+| **Pros** | Blackjack-style, familiar | Average card is exactly 7 and the opening EV exactly 35, so it is easy to anchor on; wider range of outcomes |
+| **Cons** | Awkward average (6.54) | Larger swings on each reveal |
+
+**Decision: Option B (J = 11, Q = 12, K = 13)**
+**Reason:** The player's choice. The deck now totals 364, sums range from 6 to 64, and a King on the first reveal moves the EV from 35 to 40.53.
+
+---
+
+## Decision 18 — Adding Liquidity
+
+**Question:** How do we get a deeper book with more quotes?
+
+| | Option A: Bigger quotes from one bot | Option B: Several makers with different settings |
+|---|---|---|
+| **Pros** | One number to change | Realistic depth, thin at the best price and thicker behind; the player can learn to tell them apart |
+| **Cons** | One opponent, one price per side | More to tune |
+
+**Decision: Option B (Three makers, one strategy)**
+
+| Bot | Half-spread | Skew per unit | Size | Levels | Position limit |
+|---|---|---|---|---|---|
+| `bot_tight` | 0.5 | 0.3 | 3 | 1 | 10 |
+| `bot_mm` | 1 | 0.1 | 5 | 1 | 20 |
+| `bot_deep` | 2 | 0.05 | 10 | 3 | 60 |
+
+**Reason:** They differ only in configuration, so there is still one strategy to understand and test. All three price from the EV and only quote. Takers were added in Decision 19.
+
+---
+
+## Decision 19 — Taker Bots
+
+**Question:** Who trades against the player's quotes?
+
+| | Option A: Noise taker | Option B: Informed taker | Option C: Both |
+|---|---|---|---|
+| **Description** | Trades on a guess within 4 of the EV | Knows the EV; trades only when a quote is at least 0.5 wrong | One of each |
+| **Pros** | Pays the spread, so quoting is rewarded | Punishes bad pricing (adverse selection) | The real trade-off: noise profits must cover informed losses |
+| **Cons** | Too forgiving alone | No reason to quote alone | More to tune |
+
+**Decision: Option C (Both)**
+**Reason:** Telling the two apart is the core skill of market making.
+
+**Supporting choices:**
+- Each looks at the market with 50% chance per second, so a bad quote survives about 2 seconds on average.
+- Orders are at most 10 units, never more than the best level holds, with a position limit of 50.
+- They see the same public information as the player: revealed cards and the best quotes.
+- The informed taker knows the EV, not the hidden cards.

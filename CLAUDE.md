@@ -30,8 +30,10 @@ A browser-based click trading platform where the user practices market making ag
 - Timer: Hybrid — fixed timer per phase, player can fast-forward
 - Order types: Limit orders + Market orders
 - Dealing: Single 52-card deck, no replacement
+- Card values: A = 1, 2-10 face value, J = 11, Q = 12, K = 13 (opening EV = 35)
 - Reveals: All resting orders are cancelled; each trading window starts with an empty book
-- PnL accounting: Average cost, marked to mid (EV if the book is one-sided)
+- PnL accounting: Average cost, marked to mid (not shown if the book is one-sided)
+- EV: Hidden from the player until settlement; never sent to the client before then
 - Self-trades: Rejected before matching
 
 ## Architecture
@@ -40,11 +42,14 @@ Backend owns: game engine, order book, matching engine, bots, PnL
 Frontend owns: rendering only — dumb view of server state
 
 ## Games Implemented
-- [ ] Card Sum (5 cards, reveal one at a time, trade the sum)
+- [x] Card Sum (5 cards, reveal one at a time, trade the sum)
 
 ## Bot Roster
-- [ ] Aggressive Market Maker
-- [ ] Aggressive Market Taker
+- [x] Inventory-Skew Market Maker (`bot_mm`)
+- [x] Aggressive Market Maker (`bot_tight`)
+- [x] Deep Market Maker (`bot_deep`)
+- [x] Aggressive Market Taker: informed (`bot_informed`)
+- [x] Noise Taker (`bot_noise`)
 - [ ] Contrarian Trader
 - [ ] Passive Trader
 - [ ] Hedge Trader
@@ -57,3 +62,7 @@ Chunks completed will be listed here as we go.
 - [x] Chunk 3: Position and PnL tracking, average cost (`server/src/engine/PositionTracker.ts`)
 - [x] Chunk 4: Card Sum game logic, timer and EV (`server/src/game/`)
 - [x] Chunk 5: WebSocket server, one game per connection (`server/src/server/`)
+- [x] Chunk 6: Inventory-skew market-making bot (`server/src/bots/`)
+- [x] Chunk 7: React trading screen (`client/`). Run `npm start` and `npm run client` in separate terminals
+- [x] Chunk 8: Three market makers (`server/src/bots/roster.ts`), prominent market orders
+- [x] Chunk 9: Noise and informed takers (`server/src/bots/TakerBots.ts`)

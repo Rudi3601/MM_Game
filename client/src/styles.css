@@ -1,0 +1,113 @@
+/* Blue for buy, orange for sell: easier to tell apart than green and red for
+   colour-blind users. Green and red are kept for profit and loss only, which
+   also always carry a + or - sign. */
+:root {
+  color-scheme: dark;
+  --bg: #15181c;
+  --panel: #1e2227;
+  --line: #333a42;
+  --text: #e8eaed;
+  --muted: #9aa4af;
+  --buy: #6cb2ff;
+  --buy-bg: #1d3a5c;
+  --sell: #ffa45c;
+  --sell-bg: #5a3413;
+  --gain: #5fd08a;
+  --loss: #ff7b7b;
+  font: 15px/1.4 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+h1 { font-size: 17px; margin: 0; }
+h2 { font-size: 15px; margin: 0 0 10px; }
+small, .hint { color: var(--muted); font-weight: normal; }
+small { margin-left: 6px; }
+p { margin: 10px 0 0; }
+
+button, input {
+  font: inherit; color: inherit; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 4px; padding: 5px 12px;
+}
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { cursor: default; opacity: 0.45; }
+button[aria-pressed='true'] { background: var(--text); color: var(--bg); }
+:focus-visible { outline: 2px solid var(--buy); outline-offset: -1px; }
+.primary { background: var(--text); color: var(--bg); }
+
+.app { height: 100vh; display: flex; flex-direction: column; }
+header {
+  display: flex; align-items: center; gap: 16px; min-height: 52px;
+  padding: 8px 16px; border-bottom: 1px solid var(--line);
+}
+.phase { color: var(--muted); }
+.timer { font-size: 20px; font-weight: 600; }
+.urgent { color: var(--sell); }
+.notice { margin-left: auto; color: var(--sell); }
+
+main {
+  flex: 1; min-height: 0; display: grid; gap: 16px; padding: 16px;
+  grid-template-columns: minmax(0, 520px) minmax(0, 460px); justify-content: center;
+}
+section { background: var(--panel); border-radius: 6px; padding: 14px; }
+.side { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+
+.ladder { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.sizes, .market { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.centre { margin-left: auto; }
+.scroller { flex: 1; overflow-y: auto; position: relative; min-height: 0; }
+.scroller table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.scroller th {
+  position: sticky; top: 0; z-index: 1; background: var(--panel);
+  color: var(--muted); font-weight: normal; padding: 4px;
+}
+.scroller td { height: 28px; padding: 0; text-align: center; border-bottom: 1px solid var(--line); }
+.scroller td button { display: block; width: 100%; height: 27px; padding: 0; border: 0; border-radius: 0; }
+.scroller td button:disabled { opacity: 1; }
+.price { font-weight: 600; }
+.bid button { color: var(--buy); }
+.ask button { color: var(--sell); }
+.scroller .bid button:hover:not(:disabled), .bid.best button { background: var(--buy-bg); }
+.scroller .ask button:hover:not(:disabled), .ask.best button { background: var(--sell-bg); }
+.scroller .mine { background: none; }
+.buy { background: var(--buy-bg); }
+.sell { background: var(--sell-bg); }
+.market button { flex: 1; padding: 8px 12px; }
+.market span { display: block; font-size: 13px; }
+.ladder .hint { margin: 0; }
+
+.cards { display: flex; gap: 8px; }
+.card {
+  width: 58px; height: 80px; border-radius: 5px; background: #f4f4f1; color: #1b1d20;
+  display: grid; place-items: center; font-size: 22px; font-weight: 600;
+}
+.hearts, .diamonds { color: #b3261e; }
+.card.hidden { background: var(--bg); border: 1px dashed var(--muted); }
+.estimate { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.estimate input { width: 110px; }
+
+dl { margin: 0; display: grid; gap: 4px; }
+dl div { display: flex; justify-content: space-between; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+.gain { color: var(--gain); }
+.loss { color: var(--loss); }
+
+.results { width: 100%; border-collapse: collapse; }
+.results th { color: var(--muted); font-weight: normal; }
+.results th, .results td { text-align: right; padding: 3px 0; }
+.results th:first-child, .results td:first-child { text-align: left; }
+
+.tape ul { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
+.tape li { display: flex; justify-content: space-between; padding: 2px 0; }
+.tape .bid { color: var(--buy); }
+.tape .ask { color: var(--sell); }
+
+@media (max-width: 760px) {
+  .app { height: auto; }
+  main { grid-template-columns: minmax(0, 1fr); }
+  .scroller { max-height: 60vh; }
+  .side { overflow: visible; }
+  header { flex-wrap: wrap; }
+}
