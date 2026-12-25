@@ -19,8 +19,10 @@ import { WebSocket } from 'ws';
 import { Card, ClientMessage, ServerMessage } from '@click-trading/shared';
 import { createDeck } from './game/deck';
 import { CardGame } from './game/CardGame';
-import { GameSession, PLAYER_ID } from './server/GameSession';
+import { GameSession } from './server/GameSession';
 import { startServer } from './server/GameServer';
+
+const PLAYER_ID = 'player';
 
 type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
 
@@ -36,7 +38,7 @@ function describe(m: ServerMessage): string {
   switch (m.type) {
     case 'OrderBookSnapshot': return `${m.bids.length} bid levels, ${m.asks.length} ask levels`;
     case 'OrderBookDelta':    return `${m.side} ${m.price}: ${m.totalSize} units`;
-    case 'TradeExecuted':     return `${m.trade.size} @ ${m.trade.price}, aggressor ${m.trade.aggressorId}`;
+    case 'TradeExecuted':     return `${m.trade.size} @ ${m.trade.price}, you: ${m.yourSide ?? 'not involved'}`;
     case 'OrderUpdate':       return `${m.order.id} ${m.order.status} ${m.order.filled}/${m.order.size}`;
     case 'GameStateUpdate':   return `${m.phase}, ${m.revealedCards.length} shown, ${m.timerSeconds}s, true sum ${m.trueSum ?? 'hidden'}`;
     case 'PositionUpdate':    return `position ${m.position}, total PnL ${m.totalPnL?.toFixed(2) ?? 'unknown'}`;
@@ -54,7 +56,8 @@ function testSession(): void {
   const deal = [pick('K'), pick('3'), pick('7'), pick('A'), pick('8')]; // sum 32
 
   let inbox: ServerMessage[] = [];
-  const session = new GameSession(m => inbox.push(m), () => new CardGame(deal));
+  const session = new GameSession(() => new CardGame(deal));
+  session.addPlayer(PLAYER_ID, m => inbox.push(m));
 
   /** Take everything received so far, print it, and return it. */
   const drain = () => {
@@ -113,7 +116,7 @@ function testSession(): void {
   assert.equal(last(drain(), 'Rejected').reason, `No open order ${botOrderId}`);
   session.placeOrder(PLAYER_ID, { side: 'bid', orderType: 'market', price: null, size: 1 });
   got = drain();
-  assert.equal(last(got, 'TradeExecuted').trade.passiveOrderId, botOrderId); // it was live
+  assert.equal(session.getTrades().at(-1)!.passiveOrderId, botOrderId); // it was live
   // Overpaying at 40 must not show up as a profit.
   assert.equal(last(got, 'PositionUpdate').totalPnL, null);
 

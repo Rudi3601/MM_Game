@@ -19,8 +19,7 @@ import { computeQuotes, MarketMakerBot } from './bots/MarketMakerBot';
 import { createMakers } from './bots/roster';
 import { createDeck } from './game/deck';
 import { CardGame } from './game/CardGame';
-import { PLAYER_ID } from './server/GameSession';
-import { TestClient } from './TestClient';
+import { PLAYER_ID, TestClient } from './TestClient';
 
 function section(title: string): void {
   console.log(`\n${'─'.repeat(60)}\n ${title}\n${'─'.repeat(60)}`);
@@ -54,7 +53,7 @@ const pick = (rank: Card['rank']) => deck.find(c => c.rank === rank)!;
 const deal = [pick('K'), pick('3'), pick('7'), pick('A'), pick('8')];
 
 section('SCENARIO 2 — You buy 5 every second');
-const client = new TestClient([new MarketMakerBot()], () => new CardGame(deal));
+const client = TestClient.solo([new MarketMakerBot()], () => new CardGame(deal));
 {
   assert.equal(client.bestBid(), null); // no quotes before the game starts
   client.session.startGame();
@@ -98,7 +97,7 @@ section('SCENARIO 4 — 1,000 games each: does skew help?');
     const pnls: number[] = [];
     let inventory = 0;
     for (let g = 0; g < 1000; g++) {
-      const c = new TestClient([new MarketMakerBot('bot_mm', { skewPerUnit })]);
+      const c = TestClient.solo([new MarketMakerBot('bot_mm', { skewPerUnit })]);
       c.session.startGame();
       while (c.phase !== 'settlement') {
         for (let s = 0; s < 10 && c.phase === 'trading'; s++) {
@@ -134,7 +133,7 @@ section('SCENARIO 4 — 1,000 games each: does skew help?');
 
 section('SCENARIO 5 — The full table of three makers');
 {
-  const c = new TestClient(createMakers(), () => new CardGame(deal));
+  const c = TestClient.solo(createMakers(), () => new CardGame(deal));
   c.session.startGame();
   const levels = (side: Map<number, number>, best: number) =>
     [...side].sort((a, b) => Math.abs(a[0] - best) - Math.abs(b[0] - best));
@@ -154,13 +153,13 @@ section('SCENARIO 5 — The full table of three makers');
 
   // Makers now hold different inventories, so their prices differ, and those
   // short the most may buy from the others. This has to settle, not loop.
-  c.trades = [];
+  const yours = c.trades.length;
   for (let i = 0; i < 20; i++) c.session.tick();
   show();
   const between = c.trades.length;
   const before = c.deltas;
   for (let i = 0; i < 5; i++) c.session.tick();
-  console.log(`  Trades between bots before settling: ${between}`);
+  console.log(`  Trades between bots before settling: ${between - yours}`);
   assert.equal(c.trades.length, between);
   assert.equal(c.deltas, before);
 }
@@ -170,7 +169,7 @@ section('SCENARIO 5 — The full table of three makers');
   const limits: Record<string, number> = { bot_tight: 10, bot_mm: 20, bot_deep: 60 };
   let botTrades = 0;
   for (let g = 0; g < 300; g++) {
-    const c = new TestClient(createMakers());
+    const c = TestClient.solo(createMakers());
     const held: Record<string, number> = {};
     let seen = 0;
     c.session.startGame();

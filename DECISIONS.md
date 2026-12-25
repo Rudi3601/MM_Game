@@ -389,3 +389,37 @@ OrderBook
 - Orders are at most 10 units, never more than the best level holds, with a position limit of 50.
 - They see the same public information as the player: revealed cards and the best quotes.
 - The informed taker knows the EV, not the hidden cards.
+
+---
+
+## Decision 20 — Orders With a Typed Price
+
+**Question:** The player wants to choose an exact size and price. What happens to the part that can't fill at that price?
+
+| | Option A: Limit order, remainder rests | Option B: Immediate-or-cancel, remainder cancelled |
+|---|---|---|
+| **Pros** | Already supported by the engine; the remainder becomes a quote that can earn the spread | Behaves like a market order with a price cap |
+| **Cons** | Leaves an order the player must manage | A third order type to build and explain |
+
+**Decision: Option A (Limit order, remainder rests)**
+**Reason:** It matches Decision 4 and needs no server change. In the order ticket, a blank price sends a market order and a typed price sends a limit order. The button previews what will fill now and what will rest.
+
+---
+
+## Decision 21 — Liquidity in Friend Rooms
+
+**Question:** The game is growing from single player to rooms of up to 100 friends. Who provides liquidity in a room?
+
+| | Option A: Humans only | Option B: Same bots as single player | Option C: Host chooses, bots on by default |
+|---|---|---|---|
+| **Pros** | Pure competition; the players' PnL sums to zero | Always something to trade | Works for 2 or 100 people |
+| **Cons** | Small rooms may have an empty book | In big rooms, the race is to hit the bots first | One more setting to build and test |
+
+**Decision: Option C (Host chooses, bots on by default)**
+**Reason:** Small groups need the bots, while large groups can make their own market.
+
+**Supporting choices (Chunk 11):**
+- **One table class for both modes:** single player is a table with one player and all the bots.
+- **Anonymous trades:** everyone sees the price, size and aggressor side. Each player is told only their own side. The server keeps the full record.
+- **Disconnecting:** the player's resting orders are cancelled, but their position stays and settles with the game. They get it back if they return. Exchanges call this "cancel on disconnect".
+- **Message batching is not built yet:** in the 100-player test, each player order caused about 330 outgoing messages. Batch updates before opening large rooms.

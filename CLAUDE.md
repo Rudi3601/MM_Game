@@ -35,6 +35,9 @@ A browser-based click trading platform where the user practices market making ag
 - PnL accounting: Average cost, marked to mid (not shown if the book is one-sided)
 - EV: Hidden from the player until settlement; never sent to the client before then
 - Self-trades: Rejected before matching
+- Friend rooms: Host chooses whether bots play, on by default
+- Trades: Anonymous to players; each is told only their own side
+- Disconnects: Resting orders are cancelled, the position stays
 
 ## Architecture
 Frontend (React) <--WebSocket--> Backend (TBD)
@@ -66,3 +69,14 @@ Chunks completed will be listed here as we go.
 - [x] Chunk 7: React trading screen (`client/`). Run `npm start` and `npm run client` in separate terminals
 - [x] Chunk 8: Three market makers (`server/src/bots/roster.ts`), prominent market orders
 - [x] Chunk 9: Noise and informed takers (`server/src/bots/TakerBots.ts`)
+- [x] Chunk 10: Order ticket with typed size and optional price (`client/src/components/OrderTicket.tsx`)
+- [x] Chunk 11: Many players at one table (`server/src/server/GameSession.ts`). Server only; each connection still gets its own table
+
+## Roadmap: Public Multiplayer Version
+Goal: Google sign-in, single player or friend rooms (max 100), saved records and profiles. Play money only.
+- [ ] Rooms: invite codes, lobby, host controls (including bots on/off), reconnecting
+- [ ] Message batching and a load test for large rooms
+- [ ] Google sign-in and Postgres
+- [ ] Saved records and profiles
+- [ ] Public launch: hosting, limits, legal pages
+- [ ] Payments, once people come back to play

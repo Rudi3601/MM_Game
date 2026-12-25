@@ -258,6 +258,13 @@ export interface Trade {
   timestamp: number;
 }
 
+/**
+ * A trade as every player sees it: what traded, but not who (Decision 21).
+ * Order ids are left out too, since they would let players link one person's
+ * fills together.
+ */
+export type PublicTrade = Pick<Trade, 'id' | 'price' | 'size' | 'aggressorSide' | 'timestamp'>;
+
 
 // =============================================================================
 // WEBSOCKET MESSAGE PROTOCOL
@@ -313,15 +320,12 @@ export interface MsgOrderBookDelta {
   orderCount: number;
 }
 
-/**
- * Sent when a trade executes. Used to:
- * - Display trade prints ("tape") to the player
- * - Update positions for both sides of the trade
- * - Flash the matched price level in the UI
- */
+/** Sent to every player when a trade executes, to show on the tape. */
 export interface MsgTradeExecuted {
   type: 'TradeExecuted';
-  trade: Trade;
+  trade: PublicTrade;
+  /** What the receiving player did: bought (bid), sold (ask), or not involved. */
+  yourSide: Side | null;
 }
 
 /**

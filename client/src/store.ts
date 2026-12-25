@@ -17,7 +17,7 @@
 
 import { create } from 'zustand';
 import type {
-  DepthLevel, MsgGameStateUpdate, MsgPositionUpdate, Order, ServerMessage, Trade,
+  DepthLevel, MsgGameStateUpdate, MsgPositionUpdate, MsgTradeExecuted, Order, ServerMessage,
 } from '@click-trading/shared';
 
 const TAPE_LENGTH = 50;
@@ -32,7 +32,7 @@ interface State {
   game: MsgGameStateUpdate | null;
   position: MsgPositionUpdate | null;
   orders: Record<string, Order>; // the player's resting orders, by id
-  tape: Trade[];                 // newest first
+  tape: MsgTradeExecuted[];      // newest first
   notice: string | null;         // last rejection
   /** The player's own EV guesses, by number of cards shown. Never sent. */
   estimates: Record<number, string>;
@@ -82,7 +82,7 @@ function reduce(state: State, msg: ServerMessage): Partial<State> {
     }
 
     case 'TradeExecuted':
-      return { tape: [msg.trade, ...state.tape].slice(0, TAPE_LENGTH) };
+      return { tape: [msg, ...state.tape].slice(0, TAPE_LENGTH) };
 
     case 'OrderUpdate': {
       const { order } = msg;

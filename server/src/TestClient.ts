@@ -1,10 +1,12 @@
 // Used by the demos only: a stand-in for the browser, without a network.
 
-import { ServerMessage, Side, Trade } from '@click-trading/shared';
+import { ServerMessage, Side } from '@click-trading/shared';
 import { Bot } from './bots/Bot';
 import { CardGame } from './game/CardGame';
 import { expectedSum } from './game/EVCalculator';
-import { GameSession, PLAYER_ID } from './server/GameSession';
+import { GameSession } from './server/GameSession';
+
+export const PLAYER_ID = 'player';
 
 /**
  * A minimal client. It sees only the messages a real client would, and rebuilds
@@ -18,16 +20,26 @@ export class TestClient {
   ev = 0;
   phase = 'waiting';
   deltas = 0;
-  trades: Trade[] = [];
+  received: ServerMessage[] = [];
   orderIds = new Set<string>();
-  readonly session: GameSession;
 
-  constructor(bots: Bot[], dealGame?: () => CardGame) {
-    this.session = new GameSession(m => this.receive(m), dealGame, bots);
-    this.session.sendFullState();
+  /** Take a seat at a table. */
+  constructor(readonly session: GameSession, readonly id: string = PLAYER_ID) {
+    session.addPlayer(id, m => this.receive(m));
+  }
+
+  /** A new table with one player, as in the single-player game. */
+  static solo(bots: Bot[], dealGame?: () => CardGame): TestClient {
+    return new TestClient(new GameSession(dealGame, bots));
+  }
+
+  /** The server's own record, with owners. A real client can't see this. */
+  get trades() {
+    return this.session.getTrades();
   }
 
   private receive(m: ServerMessage): void {
+    this.received.push(m);
     switch (m.type) {
       case 'OrderBookSnapshot':
         this.bids = new Map(m.bids.map(l => [l.price, l.totalSize]));
@@ -40,9 +52,6 @@ export class TestClient {
         else side.set(m.price, m.totalSize);
         break;
       }
-      case 'TradeExecuted':
-        this.trades.push(m.trade);
-        break;
       case 'OrderUpdate':
         if (m.order.status === 'open' || m.order.status === 'partial') this.orderIds.add(m.order.id);
         else this.orderIds.delete(m.order.id);
@@ -61,7 +70,9 @@ export class TestClient {
   bestBid = () => (this.bids.size ? Math.max(...this.bids.keys()) : null);
   bestAsk = () => (this.asks.size ? Math.min(...this.asks.keys()) : null);
   market = (side: Side, size: number) =>
-    this.session.placeOrder(PLAYER_ID, { side, orderType: 'market', price: null, size });
+    this.session.placeOrder(this.id, { side, orderType: 'market', price: null, size });
+  limit = (side: Side, price: number, size: number) =>
+    this.session.placeOrder(this.id, { side, orderType: 'limit', price, size });
   cancelMine = () =>
-    [...this.orderIds].forEach(id => this.session.cancelOrder(PLAYER_ID, id));
+    [...this.orderIds].forEach(id => this.session.cancelOrder(this.id, id));
 }

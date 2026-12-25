@@ -14,34 +14,19 @@ import { useEffect, useRef, useState } from 'react';
 import type { Order, Side } from '@click-trading/shared';
 import { send } from '../connection';
 import { useStore } from '../store';
+import { MAX_PRICE, MIN_PRICE, OrderTicket, parseSize } from './OrderTicket';
 
-// The lowest possible sum is A A A A 2 = 6; the highest is K K K K Q = 64.
-const PRICES = Array.from({ length: 64 - 6 + 1 }, (_, i) => 64 - i);
-const SIZES = [1, 5, 10, 25];
-
-/**
- * What a market order of this size would pay on average, walking the book from
- * the best price outward. An estimate: the book can change before it arrives.
- */
-function estimateFill(levels: Record<number, number>, bestFirst: number[], size: number): string {
-  let filled = 0;
-  let cost = 0;
-  for (const price of bestFirst) {
-    const take = Math.min(size - filled, levels[price]);
-    filled += take;
-    cost += take * price;
-  }
-  if (filled === 0) return 'nothing to trade with';
-  const average = `about ${(cost / filled).toFixed(2)} each`;
-  return filled < size ? `only ${filled} available, ${average}` : average;
-}
+// Every possible final sum, highest first.
+const PRICES = Array.from({ length: MAX_PRICE - MIN_PRICE + 1 }, (_, i) => MAX_PRICE - i);
 
 export function Ladder() {
   const bids = useStore(s => s.bids);
   const asks = useStore(s => s.asks);
   const orders = useStore(s => s.orders);
   const open = useStore(s => s.game?.phase === 'trading');
-  const [size, setSize] = useState(5);
+  const [sizeText, setSizeText] = useState('5');
+  const [priceText, setPriceText] = useState(''); // blank = market
+  const size = parseSize(sizeText);
   const scroller = useRef<HTMLDivElement>(null);
 
   const bidPrices = Object.keys(bids).map(Number).sort((a, b) => b - a);
@@ -59,8 +44,10 @@ export function Ladder() {
   // Runs when the first quotes of a window arrive, not on every book change.
   useEffect(() => { if (open && hasMarket) centre(); }, [open, hasMarket]);
 
-  const place = (side: Side, price: number | null) =>
+  const place = (side: Side, price: number | null) => {
+    if (size === null) return;
     send({ type: 'PlaceOrder', side, orderType: price === null ? 'market' : 'limit', price, size });
+  };
 
   const myOrders = Object.values(orders);
   const cancel = (list: Order[]) =>
@@ -81,25 +68,12 @@ export function Ladder() {
 
   return (
     <section className="ladder">
-      <div className="sizes">
-        Size
-        {SIZES.map(s => (
-          <button key={s} aria-pressed={s === size} onClick={() => setSize(s)}>{s}</button>
-        ))}
-        <button className="centre" onClick={centre} disabled={!hasMarket}>Centre</button>
+      <OrderTicket size={sizeText} price={priceText}
+        onSize={setSizeText} onPrice={setPriceText} place={place} />
+      <div className="tools">
+        <button onClick={centre} disabled={!hasMarket}>Centre</button>
         <button disabled={myOrders.length === 0} onClick={() => cancel(myOrders)}>Cancel all</button>
       </div>
-      <div className="market">
-        <button className="buy" disabled={!open} onClick={() => place('bid', null)}>
-          <b>Market buy {size}</b>
-          <span>{open ? estimateFill(asks, askPrices, size) : 'trading closed'}</span>
-        </button>
-        <button className="sell" disabled={!open} onClick={() => place('ask', null)}>
-          <b>Market sell {size}</b>
-          <span>{open ? estimateFill(bids, bidPrices, size) : 'trading closed'}</span>
-        </button>
-      </div>
-      <p className="hint">Or click a price below to place a limit order.</p>
       <div className="scroller" ref={scroller}>
         <table>
           <thead>
@@ -110,12 +84,12 @@ export function Ladder() {
               <tr key={price} data-price={price}>
                 <td>{mine('bid', price)}</td>
                 <td className={`bid ${price === bestBid ? 'best' : ''}`}>
-                  <button disabled={!open} aria-label={`Buy ${size} at ${price}`}
+                  <button disabled={!open || size === null} aria-label={`Click to buy ${size} at ${price}`}
                     onClick={() => place('bid', price)}>{bids[price]}</button>
                 </td>
                 <td className="price">{price}</td>
                 <td className={`ask ${price === bestAsk ? 'best' : ''}`}>
-                  <button disabled={!open} aria-label={`Sell ${size} at ${price}`}
+                  <button disabled={!open || size === null} aria-label={`Click to sell ${size} at ${price}`}
                     onClick={() => place('ask', price)}>{asks[price]}</button>
                 </td>
                 <td>{mine('ask', price)}</td>

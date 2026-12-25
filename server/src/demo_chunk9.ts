@@ -15,8 +15,7 @@ import { DepthLevel, Side } from '@click-trading/shared';
 import { Bot } from './bots/Bot';
 import { createBots } from './bots/roster';
 import { InformedTaker, NoiseTaker } from './bots/TakerBots';
-import { PLAYER_ID } from './server/GameSession';
-import { TestClient } from './TestClient';
+import { PLAYER_ID, TestClient } from './TestClient';
 
 function section(title: string): void {
   console.log(`\n${'─'.repeat(60)}\n ${title}\n${'─'.repeat(60)}`);
@@ -67,7 +66,7 @@ section('SCENARIO 2 — 600 games: you quote 5 a side, 1 either side of your EV'
     let units = 0;
     let total = 0;
     for (let g = 0; g < GAMES; g++) {
-      const c = new TestClient(createBots());
+      const c = TestClient.solo(createBots());
       c.session.startGame();
       while (c.phase !== 'settlement') {
         for (let s = 0; s < 30 && c.phase === 'trading'; s++) {

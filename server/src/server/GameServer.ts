@@ -5,7 +5,8 @@
 // each socket and its own GameSession. No trading logic lives here.
 //
 // ONE GAME PER CONNECTION (Decision 13):
-//   Every connection gets a private table. Disconnecting ends that game.
+//   Every connection still gets its own table, with one player and all the
+//   bots. GameSession can seat many players; rooms will use that.
 //
 // NO LOCKS NEEDED:
 //   Node runs one callback at a time. An order and a clock tick can never
@@ -14,12 +15,13 @@
 // =============================================================================
 
 import { WebSocketServer, WebSocket } from 'ws';
-import { ClientMessage } from '@click-trading/shared';
-import { GameSession, PLAYER_ID } from './GameSession';
+import { ClientMessage, ServerMessage } from '@click-trading/shared';
+import { GameSession } from './GameSession';
 import { parseClientMessage } from './protocol';
 import { createBots } from '../bots/roster';
 
 const HEARTBEAT_MS = 30_000;
+const PLAYER_ID = 'player'; // enough while each table has one player
 
 /** Start listening on this machine only. Port 0 picks any free port. */
 export function startServer(port: number): WebSocketServer {
@@ -29,13 +31,10 @@ export function startServer(port: number): WebSocketServer {
 }
 
 function handleConnection(socket: WebSocket): void {
-  const session = new GameSession(
-    msg => {
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
-    },
-    undefined, // a normal shuffled game
-    createBots(),
-  );
+  const send = (msg: ServerMessage) => {
+    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
+  };
+  const session = new GameSession(undefined, createBots()); // a normal shuffled game
 
   const clock = setInterval(() => session.tick(), 1000);
 
@@ -55,10 +54,10 @@ function handleConnection(socket: WebSocket): void {
     try {
       msg = parseClientMessage(data.toString());
     } catch (err) {
-      socket.send(JSON.stringify({ type: 'Rejected', reason: (err as Error).message }));
+      send({ type: 'Rejected', reason: (err as Error).message });
       return;
     }
-    route(session, msg);
+    route(session, msg, send);
   });
 
   socket.on('error', err => console.error('[GameServer] socket error:', err.message));
@@ -67,12 +66,14 @@ function handleConnection(socket: WebSocket): void {
     clearInterval(heartbeat);
   });
 
-  session.sendFullState();
+  session.addPlayer(PLAYER_ID, send);
 }
 
-function route(session: GameSession, msg: ClientMessage): void {
+function route(session: GameSession, msg: ClientMessage, send: (msg: ServerMessage) => void): void {
   switch (msg.type) {
-    case 'StartGame':   return session.startGame();
+    case 'StartGame':
+      if (!session.startGame()) send({ type: 'Rejected', reason: 'A game is already in progress' });
+      return;
     case 'FastForward': return session.fastForward();
     case 'PlaceOrder':  return session.placeOrder(PLAYER_ID, msg);
     case 'CancelOrder': return session.cancelOrder(PLAYER_ID, msg.orderId);
