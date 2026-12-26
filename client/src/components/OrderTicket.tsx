@@ -13,7 +13,7 @@
 // =============================================================================
 
 import type { Side } from '@click-trading/shared';
-import { useStore } from '../store';
+import { useCanTrade, useStore } from '../store';
 
 export const MIN_PRICE = 6;  // A A A A 2
 export const MAX_PRICE = 64; // K K K K Q
@@ -68,6 +68,7 @@ export function OrderTicket({ size: sizeText, price: priceText, onSize, onPrice,
   const bids = useStore(s => s.bids);
   const asks = useStore(s => s.asks);
   const open = useStore(s => s.game?.phase === 'trading');
+  const canTrade = useCanTrade();
 
   const atMarket = priceText.trim() === '';
   const size = parseSize(sizeText);
@@ -80,11 +81,12 @@ export function OrderTicket({ size: sizeText, price: priceText, onSize, onPrice,
   const button = (side: Side) => {
     const verb = side === 'bid' ? 'Buy' : 'Sell';
     return (
-      <button className={side === 'bid' ? 'buy' : 'sell'} disabled={!open || error !== null}
+      <button className={side === 'bid' ? 'buy' : 'sell'} disabled={!canTrade || error !== null}
         onClick={() => place(side, price)}>
         <b>{verb} {size ?? '–'} at {atMarket ? 'market' : price ?? '–'}</b>
         <span>
           {!open ? 'trading closed'
+            : !canTrade ? 'watching'
             : size === null || error ? 'check size and price'
             : preview(side, side === 'bid' ? asks : bids, size, price)}
         </span>

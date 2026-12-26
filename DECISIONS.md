@@ -423,3 +423,70 @@ OrderBook
 - **Anonymous trades:** everyone sees the price, size and aggressor side. Each player is told only their own side. The server keeps the full record.
 - **Disconnecting:** the player's resting orders are cancelled, but their position stays and settles with the game. They get it back if they return. Exchanges call this "cancel on disconnect".
 - **Message batching is not built yet:** in the 100-player test, each player order caused about 330 outgoing messages. Batch updates before opening large rooms.
+
+---
+
+## Decision 22 — Arriving Mid-Game
+
+**Question:** What happens when a friend opens the invite after the game has started?
+
+| | Option A: Trade immediately | Option B: Watch, then play the next game | Option C: Can't enter until the game ends |
+|---|---|---|---|
+| **Pros** | No waiting | Fair results and clean records | Simplest |
+| **Cons** | They had fewer rounds, so their PnL isn't comparable | Waits up to about 3 minutes | Feels like a broken link |
+
+**Decision: Option B (Watch, then play the next game)**
+**Reason:** Results will be saved, so everyone's should cover the same five rounds.
+
+**Supporting choices (Chunk 12):**
+- **Single player is a room** that nobody else can join, so both modes share one path. This replaces "one game per connection" in Decision 13.
+- **Host:** the connected player who joined first. If they drop out, the next in line takes over; if they return, they get the role back. Only the host can start a game, skip ahead or turn bots on or off (between games only).
+- **Reconnecting:** joining gives the browser tab a secret seat token, and sending it back returns the same seat and position. Names are visible to everyone, so a name alone is not enough. Closing the tab loses the token until there are accounts.
+- **Results:** everyone's final PnL is shown at settlement. Trades stay anonymous.
+- **Clean-up:** offline players lose their seats when the next game starts. A room closes after 60 seconds with nobody connected. Rooms live in memory, so restarting the server ends them all.
+
+---
+
+## Decision 23 — Accounts
+
+**Question:** How should Google sign-in work?
+
+| | Option A: Managed service (Supabase) | Option B: Our own server with Google's library |
+|---|---|---|
+| **Pros** | Sign-in and a hosted Postgres database together; less security code to write | Full control; teaches how sign-in works |
+| **Cons** | Depends on their pricing and service | We maintain sessions and still need a database host |
+
+**Decision: Option A (Supabase)**
+**Reason:** A mistake in sign-in code exposes real users, and a hosted database is needed either way.
+
+**Supporting choices (Chunk 13):**
+- **Sign-in is optional.** Guests can play everything, and the game runs without Supabase settings.
+- **The server asks Supabase who a token belongs to** each time someone joins a room. Checking the signature ourselves would be faster, but would accept a deleted account until its token expired.
+- **A signed-in player's seat belongs to their account.** They can return from any tab or device, and their seat token alone no longer works. A guest who signs in keeps their seat.
+- **Tokens are sent in the join message, not a cookie.** Supabase keeps them in the browser's localStorage. Another website can't use them to connect as the player, but a script injected into our page could read them, so the page must never run untrusted code.
+- **Privacy:** other players see only the name typed in the lobby, never the Google name, email or account id. The first name is suggested and can be changed.
+- **If a sign-in can't be renewed, the player is told.** Quietly making them a guest would lose their result.
+
+---
+
+## Decision 24 — What to Save From Each Game
+
+**Question:** What goes on a player's permanent record?
+
+| | Option A: Final results only | Option B: Results and every trade | Option C: Every order, cancel and trade |
+|---|---|---|---|
+| **Pros** | Simplest | Shows edge as well as PnL, and who the money came from | Also allows full replays and quoting stats |
+| **Cons** | Can't separate skill from luck | More data | Most storage and work |
+
+**Decision: Option B (Results and every trade)**
+**Reason:** One game's PnL is mostly luck. Edge shows whether the prices were good. Games played before a move to C could not be replayed.
+
+**Supporting choices (Chunk 14):**
+- **Edge and luck:** edge is what each trade was worth at the EV when it was made, and luck is the rest of the PnL. Over 200 bot games luck averaged close to zero, though it is typically 20 to 110 in a single game.
+- **Only the server can write records.** It calls one database function with a secret key. Browsers can't read or write the tables yet; what they may read is decided with the profile page.
+- **All or nothing, and exactly once.** One function call saves the whole game in one transaction. Each game gets its id before it is sent, so retrying after a lost reply can't save it twice.
+- **A game counts for whoever was signed in when it started,** even if they leave. Otherwise people could walk away from losses, or sign in only when ahead. For the same reason, a room with nobody left in it stays open until its game settles.
+- **Games with only guests are not saved.** In a saved game, guests are kept under the name they typed, with no account.
+- **Edge is private.** Each player is sent only their own. The final PnL is still shown to the whole room.
+- **Prices must be from 6 to 64,** the possible sums. The ticket already required this, but the server didn't. One trade at an absurd price could have stopped a whole room's game from being saved.
+- **If the database is down,** the server tries three times over about 12 seconds, then tells the player. A game is also lost if the server restarts before it is saved.

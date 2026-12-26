@@ -43,6 +43,10 @@ function describe(m: ServerMessage): string {
     case 'GameStateUpdate':   return `${m.phase}, ${m.revealedCards.length} shown, ${m.timerSeconds}s, true sum ${m.trueSum ?? 'hidden'}`;
     case 'PositionUpdate':    return `position ${m.position}, total PnL ${m.totalPnL?.toFixed(2) ?? 'unknown'}`;
     case 'Rejected':          return m.reason;
+    case 'RoomJoined':        return `${m.name} in room ${m.code}`;
+    case 'RoomState':         return `${m.players.length} players`;
+    case 'GameResult':        return `PnL ${m.pnl}, edge ${m.edge.toFixed(2)}, ${m.record}`;
+    case 'Replaced':          return 'opened elsewhere';
   }
 }
 
@@ -186,6 +190,10 @@ async function testSocket(): Promise<void> {
   const send = (msg: ClientMessage) => socket.send(JSON.stringify(msg));
 
   try {
+    await new Promise(resolve => socket.once('open', resolve));
+    send({ type: 'StartGame' });
+    assert.equal((await next('Rejected')).reason, 'Join a room first');
+    send({ type: 'CreateRoom', name: 'Player', solo: true, accessToken: null });
     assert.equal((await next('OrderBookSnapshot')).mid, null);
     assert.equal((await next('GameStateUpdate')).phase, 'waiting');
 
@@ -205,8 +213,15 @@ async function testSocket(): Promise<void> {
       'not json',
       'null',
       '{"type":"Hack"}',
+      '{"type":"CreateRoom","name":"Second","solo":true,"accessToken":null}',
+      '{"type":"JoinRoom","code":5,"name":"A","seatToken":null,"accessToken":null}',
+      '{"type":"SetBots","enabled":"no"}',
+      '{"type":"JoinRoom","code":"ABC234","name":"A","seatToken":null,"accessToken":""}',
+      '{"type":"JoinRoom","code":"ABC234","name":"A","seatToken":null}',
       '{"type":"PlaceOrder","side":"bid","orderType":"limit","price":"abc","size":1}',
       '{"type":"PlaceOrder","side":"bid","orderType":"limit","price":32.5,"size":1}',
+      '{"type":"PlaceOrder","side":"bid","orderType":"limit","price":5,"size":1}',
+      '{"type":"PlaceOrder","side":"bid","orderType":"limit","price":65,"size":1}',
       '{"type":"PlaceOrder","side":"bid","orderType":"limit","price":32,"size":-5}',
       '{"type":"PlaceOrder","side":"bid","orderType":"market","price":32,"size":1}',
     ];

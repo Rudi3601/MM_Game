@@ -381,6 +381,59 @@ export interface MsgOrderUpdate {
   order: Order;
 }
 
+/** Sent to a client that has just joined, or rejoined, a room. */
+export interface MsgRoomJoined {
+  type: 'RoomJoined';
+  code: string;
+  /** This player's name. Names are unique within a room. */
+  name: string;
+  /** Secret. Sending it with JoinRoom gets the same seat back. */
+  seatToken: string;
+}
+
+export interface RoomPlayer {
+  name: string;
+  isHost: boolean;
+  connected: boolean;
+  /** False for someone who arrived after the current game started. */
+  playing: boolean;
+  /** Null until settlement, and for anyone who didn't play. */
+  finalPnL: number | null;
+}
+
+/** Sent to everyone in a room when its people or settings change. */
+export interface MsgRoomState {
+  type: 'RoomState';
+  code: string;
+  solo: boolean;
+  botsEnabled: boolean;
+  players: RoomPlayer[]; // in the order they joined
+}
+
+/**
+ * A player's own result, sent at settlement and again once it has been saved.
+ * Private: others see the PnL (in RoomPlayer), but not the edge.
+ */
+export interface MsgGameResult {
+  type: 'GameResult';
+  pnl: number;
+  /**
+   * What the player's trades were worth at the EV when they were made. The rest
+   * of the PnL is luck: how the cards fell while they held a position.
+   */
+  edge: number;
+  /**
+   * 'guest': they weren't signed in when the game started, so it isn't kept.
+   * 'off': this server doesn't save games.
+   */
+  record: 'saving' | 'saved' | 'failed' | 'guest' | 'off';
+}
+
+/** This seat was opened somewhere else, so this connection is closing. */
+export interface MsgReplaced {
+  type: 'Replaced';
+}
+
 /** Sent when a request is refused, e.g. bad input or trading is closed. */
 export interface MsgRejected {
   type: 'Rejected';
@@ -389,7 +442,31 @@ export interface MsgRejected {
 
 // --- Client → Server ---
 
-/** Player starts the game, or deals a new one after settlement. */
+/** Open a new room. A solo room is single player: nobody else can join. */
+export interface MsgCreateRoom {
+  type: 'CreateRoom';
+  name: string;
+  solo: boolean;
+  /** Secret. Proves which account this is; null for a guest. */
+  accessToken: string | null;
+}
+
+/** Join a friend's room, or return to a seat by sending its token. */
+export interface MsgJoinRoom {
+  type: 'JoinRoom';
+  code: string;
+  name: string;
+  seatToken: string | null;
+  accessToken: string | null; // as in MsgCreateRoom
+}
+
+/** Host turns the bots on or off, between games. */
+export interface MsgSetBots {
+  type: 'SetBots';
+  enabled: boolean;
+}
+
+/** Host starts the game, or deals a new one after settlement. */
 export interface MsgStartGame {
   type: 'StartGame';
 }
@@ -409,7 +486,7 @@ export interface MsgCancelOrder {
   orderId: string;
 }
 
-/** Player asks to skip the remainder of the current timer phase. */
+/** Host skips the remainder of the current timer phase. */
 export interface MsgFastForward {
   type: 'FastForward';
 }
@@ -422,9 +499,16 @@ export type ServerMessage =
   | MsgGameStateUpdate
   | MsgPositionUpdate
   | MsgOrderUpdate
+  | MsgRoomJoined
+  | MsgRoomState
+  | MsgGameResult
+  | MsgReplaced
   | MsgRejected;
 
 export type ClientMessage =
+  | MsgCreateRoom
+  | MsgJoinRoom
+  | MsgSetBots
   | MsgStartGame
   | MsgPlaceOrder
   | MsgCancelOrder

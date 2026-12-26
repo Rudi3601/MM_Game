@@ -7,13 +7,14 @@
 // WHY THE ROWS NEVER MOVE:
 //   Every possible price has a fixed row. If rows shifted with the market, a
 //   price could move under your cursor as you click and you'd trade the wrong
-//   one. The view only scrolls when a trading window opens, or when you ask.
+//   one. The view only scrolls by itself if the first quotes to arrive are out
+//   of sight. Otherwise it moves when you ask.
 // =============================================================================
 
 import { useEffect, useRef, useState } from 'react';
 import type { Order, Side } from '@click-trading/shared';
 import { send } from '../connection';
-import { useStore } from '../store';
+import { useCanTrade, useStore } from '../store';
 import { MAX_PRICE, MIN_PRICE, OrderTicket, parseSize } from './OrderTicket';
 
 // Every possible final sum, highest first.
@@ -24,6 +25,7 @@ export function Ladder() {
   const asks = useStore(s => s.asks);
   const orders = useStore(s => s.orders);
   const open = useStore(s => s.game?.phase === 'trading');
+  const canTrade = useCanTrade();
   const [sizeText, setSizeText] = useState('5');
   const [priceText, setPriceText] = useState(''); // blank = market
   const size = parseSize(sizeText);
@@ -35,14 +37,19 @@ export function Ladder() {
   const bestAsk = askPrices[0] ?? null;
   const hasMarket = bestBid !== null || bestAsk !== null;
 
-  const centre = () => {
-    const price = bestAsk ?? bestBid;
+  const centre = (onlyIfHidden = false) => {
+    const price = bestAsk ?? bestBid ?? (MIN_PRICE + MAX_PRICE) / 2;
     const box = scroller.current;
     const row = box?.querySelector<HTMLElement>(`[data-price="${price}"]`);
-    if (box && row) box.scrollTop = row.offsetTop - box.clientHeight / 2;
+    if (!box || !row) return;
+    const top = row.offsetTop - box.scrollTop;
+    const visible = top > row.offsetHeight && top < box.clientHeight - row.offsetHeight;
+    if (!onlyIfHidden || !visible) box.scrollTop = row.offsetTop - box.clientHeight / 2;
   };
+  // Start in the middle. Without bots there may be no quotes to centre on.
+  useEffect(() => centre(), []);
   // Runs when the first quotes of a window arrive, not on every book change.
-  useEffect(() => { if (open && hasMarket) centre(); }, [open, hasMarket]);
+  useEffect(() => { if (open && hasMarket) centre(true); }, [open, hasMarket]);
 
   const place = (side: Side, price: number | null) => {
     if (size === null) return;
@@ -71,7 +78,7 @@ export function Ladder() {
       <OrderTicket size={sizeText} price={priceText}
         onSize={setSizeText} onPrice={setPriceText} place={place} />
       <div className="tools">
-        <button onClick={centre} disabled={!hasMarket}>Centre</button>
+        <button onClick={() => centre()} disabled={!hasMarket}>Centre</button>
         <button disabled={myOrders.length === 0} onClick={() => cancel(myOrders)}>Cancel all</button>
       </div>
       <div className="scroller" ref={scroller}>
@@ -84,12 +91,12 @@ export function Ladder() {
               <tr key={price} data-price={price}>
                 <td>{mine('bid', price)}</td>
                 <td className={`bid ${price === bestBid ? 'best' : ''}`}>
-                  <button disabled={!open || size === null} aria-label={`Click to buy ${size} at ${price}`}
+                  <button disabled={!canTrade || size === null} aria-label={`Click to buy ${size} at ${price}`}
                     onClick={() => place('bid', price)}>{bids[price]}</button>
                 </td>
                 <td className="price">{price}</td>
                 <td className={`ask ${price === bestAsk ? 'best' : ''}`}>
-                  <button disabled={!open || size === null} aria-label={`Click to sell ${size} at ${price}`}
+                  <button disabled={!canTrade || size === null} aria-label={`Click to sell ${size} at ${price}`}
                     onClick={() => place('ask', price)}>{asks[price]}</button>
                 </td>
                 <td>{mine('ask', price)}</td>

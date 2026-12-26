@@ -81,6 +81,20 @@ section { background: var(--panel); border-radius: 6px; padding: 14px; }
 .ticket p { margin: 0; }
 .error { color: var(--sell); }
 
+.lobby { width: min(420px, 100% - 32px); margin: 32px auto; display: grid; gap: 22px; padding: 22px; }
+.account { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.google { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.google svg { width: 18px; height: 18px; }
+.lobby p { margin: 0; }
+.lobby label { display: grid; gap: 6px; }
+.lobby .notice { margin: 0; }
+.lobby .notice:empty { display: none; }
+.lobby .fields input { flex: 1; min-width: 0; }
+
+.room .bots { display: flex; align-items: center; gap: 8px; width: auto; margin: 10px 0; }
+.room ul { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; }
+.room li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+
 .cards { display: flex; gap: 8px; }
 .card {
   width: 58px; height: 80px; border-radius: 5px; background: #f4f4f1; color: #1b1d20;
@@ -98,6 +112,8 @@ dd { margin: 0; }
 .gain { color: var(--gain); }
 .loss { color: var(--loss); }
 
+.result { margin-bottom: 14px; }
+.result p:empty { display: none; }
 .results { width: 100%; border-collapse: collapse; }
 .results th { color: var(--muted); font-weight: normal; }
 .results th, .results td { text-align: right; padding: 3px 0; }

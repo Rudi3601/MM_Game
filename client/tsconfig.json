@@ -7,6 +7,8 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "strict": true,
+    // Check our code, not the type files inside installed libraries.
+    "skipLibCheck": true,
     "noEmit": true,
     "types": ["vite/client"]
   },

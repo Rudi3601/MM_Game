@@ -19,7 +19,7 @@
 //   book. Positions and PnL carry over until the game settles.
 // =============================================================================
 
-import { MsgPlaceOrder, Order, ServerMessage, Side, Trade } from '@click-trading/shared';
+import { Card, MsgPlaceOrder, Order, ServerMessage, Side, Trade } from '@click-trading/shared';
 import { OrderBook } from '../engine/OrderBook';
 import { MatchingEngine } from '../engine/MatchingEngine';
 import { PositionTracker } from '../engine/PositionTracker';
@@ -27,6 +27,20 @@ import { CardGame } from '../game/CardGame';
 import { Bot } from '../bots/Bot';
 
 type Send = (msg: ServerMessage) => void;
+
+/** A trade, plus how many cards were showing. That fixes the EV at the time. */
+export interface RecordedTrade extends Trade {
+  cardsShown: number;
+}
+
+/** A finished game, with everything needed to score and save it. */
+export interface SettledGame {
+  cards: Card[];
+  trueSum: number;
+  evs: number[]; // while 0, 1, 2... cards were showing
+  trades: readonly RecordedTrade[];
+  botIds: string[];
+}
 
 export class GameSession {
   private readonly book = new OrderBook();
@@ -44,18 +58,36 @@ export class GameSession {
   private readonly windowOrders: Map<string, Order> = new Map();
 
   // Every trade this game, with both owners. Never sent to players.
-  private trades: Trade[] = [];
+  private trades: RecordedTrade[] = [];
 
   /**
    * @param dealGame  Creates each new game. Tests pass one with known cards.
-   * @param bots      The bots at this table, acting in the order given. Pass
-   *                  none for a humans-only table.
+   * @param bots      The bots at this table, acting in the order given. None
+   *                  means a humans-only table.
    */
   constructor(
     private readonly dealGame: () => CardGame = () => new CardGame(),
-    private readonly bots: Bot[] = [],
+    private bots: Bot[] = [],
   ) {
     this.game = this.dealGame();
+  }
+
+  /** True from the first trading window until settlement. */
+  get inProgress(): boolean {
+    const { phase } = this.game.getState();
+    return phase === 'trading' || phase === 'revealing';
+  }
+
+  /** Change the bots. Only between games, or their old quotes would be stuck. */
+  setBots(bots: Bot[]): void {
+    if (this.inProgress) throw new Error('Cannot change bots during a game');
+    this.bots = bots;
+  }
+
+  /** One trader's result, or null until the game has settled. */
+  getFinalPnL(ownerId: string): number | null {
+    const { trueSum } = this.game.getState();
+    return trueSum === null ? null : this.tracker.getSnapshot(ownerId, trueSum).totalPnL;
   }
 
   /**
@@ -84,8 +116,18 @@ export class GameSession {
   }
 
   /** Every trade this game, including who was on each side. Server use only. */
-  getTrades(): readonly Trade[] {
+  getTrades(): readonly RecordedTrade[] {
     return this.trades;
+  }
+
+  /** The finished game, or null before settlement. Server use only. */
+  getSettledGame(): SettledGame | null {
+    const { revealedCards, trueSum } = this.game.getState();
+    const evs = this.game.getEVHistory();
+    if (trueSum === null || evs === null) return null;
+    return {
+      cards: revealedCards, trueSum, evs, trades: this.trades, botIds: this.bots.map(b => b.id),
+    };
   }
 
   /**
@@ -93,9 +135,8 @@ export class GameSession {
    * Returns false, changing nothing, if a game is already in progress.
    */
   startGame(): boolean {
-    const { phase } = this.game.getState();
-    if (phase === 'trading' || phase === 'revealing') return false;
-    if (phase === 'settlement') {
+    if (this.inProgress) return false;
+    if (this.game.getState().phase === 'settlement') {
       this.game = this.dealGame();
       this.tracker = new PositionTracker();
       this.trades = [];
@@ -119,7 +160,8 @@ export class GameSession {
 
   /** Place an order for the player or a bot. Fields must already be valid. */
   placeOrder(ownerId: string, request: Omit<MsgPlaceOrder, 'type'>): void {
-    if (this.game.getState().phase !== 'trading') {
+    const { phase, revealedCards } = this.game.getState();
+    if (phase !== 'trading') {
       this.reject(ownerId, 'Trading is closed');
       return;
     }
@@ -153,7 +195,7 @@ export class GameSession {
     const changedOrders = new Set([order.id]);
     const changedPrices = new Set<number>();
     for (const trade of trades) {
-      this.trades.push(trade);
+      this.trades.push({ ...trade, cardsShown: revealedCards.length });
       this.tracker.applyTrade(trade);
       this.sendTrade(trade);
       changedOrders.add(trade.passiveOrderId);

@@ -18,6 +18,9 @@
     // This catches the most bugs at compile time. Always use strict in production TS.
     "strict": true,
 
+    // Check our code, not the type files inside libraries, which we can't fix.
+    "skipLibCheck": true,
+
     // Compiled output goes to dist/ — we won't use this in dev (ts-node compiles
     // in-memory), but it's needed for a production build.
     "outDir": "./dist",

@@ -1,6 +1,6 @@
 import type { GamePhase } from '@click-trading/shared';
-import { send } from '../connection';
-import { useStore } from '../store';
+import { leaveRoom, send } from '../connection';
+import { useMe, useRunning, useStore } from '../store';
 
 const LABELS: Record<GamePhase, string> = {
   waiting: 'Ready to start',
@@ -11,31 +11,42 @@ const LABELS: Record<GamePhase, string> = {
 
 export function Header() {
   const connected = useStore(s => s.connected);
+  const replaced = useStore(s => s.replaced);
   const phase = useStore(s => s.game?.phase);
   const seconds = useStore(s => s.game?.timerSeconds);
   const notice = useStore(s => s.notice);
+  const running = useRunning();
+  const me = useMe();
 
-  if (!connected || !phase) {
+  if (!connected || !me || !phase) {
     return (
       <header>
         <h1>Click Trading</h1>
-        <span className="phase">Not connected. Is the server running? Retrying…</span>
+        {!connected && (
+          <span className="phase">
+            {replaced ? 'This game is open in another tab.'
+              : 'Not connected. Is the server running? Retrying…'}
+          </span>
+        )}
       </header>
     );
   }
 
-  const running = phase === 'trading' || phase === 'revealing';
+  const watching = running && !me.playing;
   return (
     <header>
       <h1>Click Trading</h1>
-      <span className="phase">{LABELS[phase]}</span>
+      <span className="phase">{watching ? 'Watching. You play from the next game' : LABELS[phase]}</span>
       {running && <span className={`timer ${seconds! <= 5 ? 'urgent' : ''}`}>{seconds}s</span>}
       <span className="notice" role="status">{notice}</span>
-      {running
-        ? <button onClick={() => send({ type: 'FastForward' })}>Skip ahead</button>
-        : <button className="primary" onClick={() => send({ type: 'StartGame' })}>
-            {phase === 'waiting' ? 'Start game' : 'New game'}
-          </button>}
+      {!me.isHost
+        ? !running && <span className="phase">Waiting for the host</span>
+        : running
+          ? <button onClick={() => send({ type: 'FastForward' })}>Skip ahead</button>
+          : <button className="primary" onClick={() => send({ type: 'StartGame' })}>
+              {phase === 'waiting' ? 'Start game' : 'New game'}
+            </button>}
+      <button onClick={leaveRoom}>Leave</button>
     </header>
   );
 }

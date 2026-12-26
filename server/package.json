@@ -12,13 +12,18 @@
     "demo:chunk5": "ts-node -r tsconfig-paths/register src/demo_chunk5.ts",
     "demo:chunk6": "ts-node -r tsconfig-paths/register src/demo_chunk6.ts",
     "demo:chunk9": "ts-node -r tsconfig-paths/register src/demo_chunk9.ts",
-    "demo:chunk11": "ts-node -r tsconfig-paths/register src/demo_chunk11.ts"
+    "demo:chunk11": "ts-node -r tsconfig-paths/register src/demo_chunk11.ts",
+    "demo:chunk12": "ts-node -r tsconfig-paths/register src/demo_chunk12.ts",
+    "demo:chunk13": "ts-node -r tsconfig-paths/register src/demo_chunk13.ts",
+    "demo:chunk14": "ts-node -r tsconfig-paths/register src/demo_chunk14.ts"
   },
   "dependencies": {
     "@click-trading/shared": "*",
+    "@supabase/supabase-js": "^2.121.0",
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^20.0.0",
     "@types/ws": "^8.18.2",
     "ts-node": "^10.9.2",

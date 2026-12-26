@@ -17,7 +17,8 @@
 
 import { create } from 'zustand';
 import type {
-  DepthLevel, MsgGameStateUpdate, MsgPositionUpdate, MsgTradeExecuted, Order, ServerMessage,
+  DepthLevel, MsgGameResult, MsgGameStateUpdate, MsgPositionUpdate, MsgRoomState,
+  MsgTradeExecuted, Order, ServerMessage,
 } from '@click-trading/shared';
 
 const TAPE_LENGTH = 50;
@@ -27,34 +28,57 @@ type BookSide = Record<number, number>;
 
 interface State {
   connected: boolean;
+  replaced: boolean;             // another tab took over this seat
+  myName: string | null;         // unique within the room
+  room: MsgRoomState | null;     // null in the lobby
   bids: BookSide;
   asks: BookSide;
   game: MsgGameStateUpdate | null;
   position: MsgPositionUpdate | null;
   orders: Record<string, Order>; // the player's resting orders, by id
   tape: MsgTradeExecuted[];      // newest first
+  result: MsgGameResult | null;  // null until settlement, and for watchers
   notice: string | null;         // last rejection
   /** The player's own EV guesses, by number of cards shown. Never sent. */
   estimates: Record<number, string>;
 }
 
-const INITIAL: State = {
+export const INITIAL: State = {
   connected: false,
+  replaced: false,
+  myName: null,
+  room: null,
   bids: {},
   asks: {},
   game: null,
   position: null,
   orders: {},
   tape: [],
+  result: null,
   notice: null,
   estimates: {},
 };
 
 export const useStore = create<State>()(() => INITIAL);
 
+/** The player's own entry in the room. */
+export const useMe = () => useStore(s => s.room?.players.find(p => p.name === s.myName));
+
+/** Is a game under way? */
+export const useRunning = () =>
+  useStore(s => s.game?.phase === 'trading' || s.game?.phase === 'revealing');
+
+/** Trading is open, and the player is in this game rather than watching it. */
+export function useCanTrade(): boolean {
+  const open = useStore(s => s.game?.phase === 'trading');
+  const playing = useMe()?.playing ?? false;
+  return open && playing;
+}
+
 export function setConnected(connected: boolean): void {
-  // Every connection is a new game (Decision 13), so start from a clean slate.
-  useStore.setState({ ...INITIAL, connected });
+  // The server resends everything on joining, so start from a clean slate. Only
+  // the EV guesses are kept, because the server never had them.
+  useStore.setState(({ replaced, estimates }) => ({ ...INITIAL, connected, replaced, estimates }));
 }
 
 export function setEstimate(cardsShown: number, value: string): void {
@@ -93,15 +117,28 @@ function reduce(state: State, msg: ServerMessage): Partial<State> {
     }
 
     case 'GameStateUpdate': {
-      const newGame = msg.phase === 'trading' && state.game?.phase !== 'trading'
-        && msg.revealedCards.length === 0;
+      // No earlier state means we just rejoined, not that a game just began.
+      const newGame = state.game !== null && state.game.phase !== 'trading'
+        && msg.phase === 'trading' && msg.revealedCards.length === 0;
       return newGame
-        ? { game: msg, tape: [], estimates: {}, notice: null }
+        ? { game: msg, tape: [], result: null, estimates: {}, notice: null }
         : { game: msg };
     }
 
     case 'PositionUpdate':
       return { position: msg };
+
+    case 'RoomJoined':
+      return { myName: msg.name, notice: null };
+
+    case 'RoomState':
+      return { room: msg };
+
+    case 'GameResult':
+      return { result: msg };
+
+    case 'Replaced':
+      return { replaced: true };
 
     case 'Rejected':
       return { notice: msg.reason };
