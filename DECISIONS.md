@@ -512,3 +512,36 @@ OrderBook
 - **The chart** shows running edge and PnL. Edge is the line to watch: it grows steadily with good prices, while luck makes PnL swing around it.
 - **Edge per unit traded** is shown because total edge also grows just by trading more.
 - **No stored display name yet.** Nobody else can see the record, so it would have no use.
+
+---
+
+## Decision 26 — Pricing Targets of Different Sizes
+
+**Question:** A game can now be about the sum, max, range, red minus black, or product of the five cards. The max typically ends 1.7 from its opening EV, and the product 24,600 from its own. How should prices work?
+
+| | Option A: Same step for all | Option B: A step per target | Option C: Swap out the product |
+|---|---|---|---|
+| **Pros** | Simplest | Every target counts about equally | Avoids the hardest target |
+| **Cons** | Product and red minus black dwarf the rest; the max barely matters | The step has to be checked each game | Loses the lesson on skewed payoffs, and the max still barely matters |
+
+**Decision: Option B (A step per target)**
+**Reason:** Futures work this way: each contract has its own tick size and tick value.
+
+| Target | Results | Opening EV | Step | Typical move |
+|---|---|---|---|---|
+| Sum | 6 to 64 | 35.00 | 1 | 8.0 steps |
+| Max | 2 to 13 | 11.39 | 0.25 | 7.0 steps |
+| Range (max minus min) | 1 to 12 | 8.77 | 0.25 | 8.8 steps |
+| Red minus black (card values) | -61 to 61 | 0.00 | 2 | 8.5 steps |
+| Product | 2 to 342,732 | 15,873.41 | 2,500 | 9.8 steps |
+
+**Supporting choices (Chunk 16):**
+- **One step is worth 1 point of PnL per unit** for every target. A result can fall between two steps, so PnL can be a fraction.
+- **Everything on the trading side counts in steps:** the book, engine, bots, PnL and database. Only the screen converts to card values. The engine needed no changes, and the bots' settings work for every target.
+- **EVs are exact formulas,** checked against every possible hand. Putting an average card in for each hidden one works only for the sum and red minus black.
+- **Price limits:** prices run from the lowest to the highest possible result, rounded out to a whole step. They apply to bots too. Before this, bots paid up to 13.75 for the max.
+- **Early finish:** a game settles as soon as its result is certain, such as when a King shows on the max. This replaces "five trading windows" for the max and the range.
+- **The server sends the contract** (name, rule, step and price limits) to the browser, so the rules live in one place.
+- **Database files 001 and 002 were edited, not added to,** because they had not been run in Supabase yet.
+
+**Agreed for later chunks:** a session is five rounds, each with its own target, in a shuffled order with no repeats. Every round has a fresh deck and settles at the end, and PnL adds up across the session. Late arrivals join at the next round. Until then, each game picks a target at random.

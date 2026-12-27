@@ -218,7 +218,7 @@ async function testDatabase(db: PGlite): Promise<void> {
       select game_id, seller, -size, price, cards_shown from public.trades
     )
     select t.pnl, t.edge, t.units,
-      sum(f.signed * (g.true_sum - f.price))::float8 as pnl2,
+      sum(f.signed * (g.true_value - f.price))::float8 as pnl2,
       sum(f.signed * ((g.evs->>f.cards_shown)::float8 - f.price)) as edge2,
       sum(abs(f.signed))::int as units2
     from public.game_traders t

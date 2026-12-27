@@ -20,8 +20,12 @@ create table public.games (
   solo       boolean not null,
   started_at timestamptz not null,
   settled_at timestamptz not null,
+  target     text not null,         -- what was traded: sum, max, range...
+  step       double precision not null, -- one price step, as a card value
   cards      jsonb not null,        -- all five, in the order they were shown
-  true_sum   integer not null,
+  -- These two are in price steps, like every price in trades. Multiply by step
+  -- to get card values. One step is worth 1 point of PnL per unit.
+  true_value double precision not null, -- what a unit turned out to be worth
   evs        jsonb not null         -- evs->0 is the EV with no cards showing, and so on
 );
 
@@ -31,7 +35,7 @@ create table public.game_traders (
   user_id uuid references auth.users on delete set null, -- null: bot, guest or deleted account
   name    text not null,            -- as typed in the lobby
   is_bot  boolean not null,
-  pnl     integer not null,
+  pnl     double precision not null,
   edge    double precision not null, -- value of their trades at the EV; pnl - edge is luck
   units   integer not null,          -- total size bought and sold
   primary key (game_id, trader)
@@ -44,7 +48,7 @@ create table public.trades (
   game_id        uuid not null,
   seq            integer not null,  -- order within the game
   cards_shown    smallint not null, -- which trading window, 0 to 4
-  price          integer not null,
+  price          integer not null,  -- in price steps
   size           integer not null,
   buyer          text not null,
   seller         text not null,
@@ -69,11 +73,13 @@ revoke all on public.games, public.game_traders, public.trades from anon, authen
 create function public.save_game(game jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  insert into public.games (id, solo, started_at, settled_at, cards, true_sum, evs)
+  insert into public.games
+    (id, solo, started_at, settled_at, target, step, cards, true_value, evs)
   values (
     (game->>'id')::uuid, (game->>'solo')::boolean,
     (game->>'startedAt')::timestamptz, (game->>'settledAt')::timestamptz,
-    game->'cards', (game->>'trueSum')::integer, game->'evs'
+    game->>'target', (game->>'step')::double precision,
+    game->'cards', (game->>'trueValue')::double precision, game->'evs'
   )
   on conflict (id) do nothing;
   if not found then return; end if; -- an earlier attempt already saved it
@@ -87,7 +93,7 @@ begin
     t.name, t."isBot", t.pnl, t.edge, t.units
   from jsonb_to_recordset(game->'traders') as t(
     trader text, "userId" uuid, name text, "isBot" boolean,
-    pnl integer, edge double precision, units integer
+    pnl double precision, edge double precision, units integer
   );
 
   insert into public.trades

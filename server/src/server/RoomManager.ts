@@ -7,7 +7,7 @@
 import { randomInt } from 'crypto';
 import { RequestError } from './protocol';
 import { SaveGame } from './records';
-import { Room } from './Room';
+import { dealAnyTarget, Room } from './Room';
 
 // No I, L, O, 0 or 1: they are easy to mix up when read out or typed.
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -20,8 +20,14 @@ export class RoomManager {
   private readonly rooms: Map<string, Room> = new Map();
   private readonly emptyFor: Map<Room, number> = new Map(); // seconds
 
-  /** @param saveGame  Stores finished games. Without it, nothing is kept. */
-  constructor(private readonly saveGame: SaveGame | null = null) {}
+  /**
+   * @param saveGame  Stores finished games. Without it, nothing is kept.
+   * @param dealGame  Creates each game. Tests pass one with a known target.
+   */
+  constructor(
+    private readonly saveGame: SaveGame | null = null,
+    private readonly dealGame = dealAnyTarget,
+  ) {}
 
   create(solo: boolean): Room {
     let code: string;
@@ -30,7 +36,7 @@ export class RoomManager {
         () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
     } while (this.rooms.has(code));
 
-    const room = new Room(code, solo, this.saveGame);
+    const room = new Room(code, solo, this.saveGame, this.dealGame);
     this.rooms.set(code, room);
     return room;
   }

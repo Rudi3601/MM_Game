@@ -20,7 +20,7 @@ begin;
 create function public.my_profile() returns jsonb
 language sql stable security definer set search_path = '' as $$
   with mine as (
-    select t.game_id, t.trader, t.pnl, t.edge, t.units, g.solo, g.settled_at, g.true_sum, g.evs
+    select t.game_id, t.trader, t.pnl, t.edge, t.units, g.solo, g.settled_at, g.true_value, g.evs
     from public.game_traders t
     join public.games g on g.id = t.game_id
     where t.user_id = (select auth.uid()) -- from the sign-in, so it can't be faked
@@ -36,7 +36,7 @@ language sql stable security definer set search_path = '' as $$
   opponents as (
     select
       case when o.is_bot then o.name end as name,
-      sum(f.signed * (f.true_sum - f.price)) as pnl,
+      sum(f.signed * (f.true_value - f.price)) as pnl,
       sum(f.signed * ((f.evs->>f.cards_shown)::double precision - f.price)) as edge,
       sum(abs(f.signed)) as units
     from fills f

@@ -12,21 +12,24 @@
 // rarely send plain market orders.
 // =============================================================================
 
-import type { Side } from '@click-trading/shared';
+import type { Contract, Side } from '@click-trading/shared';
+import { plain, showPrice } from '../format';
 import { useCanTrade, useStore } from '../store';
 
-export const MIN_PRICE = 6;  // A A A A 2
-export const MAX_PRICE = 64; // K K K K Q
-const MAX_SIZE = 100;        // the server's limit
+const MAX_SIZE = 100; // the server's limit
 const PRESETS = [1, 5, 10, 25];
 
-/** The whole number in a text box, or null if it isn't one within range. */
-export function parseWhole(text: string, min: number, max: number): number | null {
-  const value = Number(text);
+/** The number in a text box, or null if it isn't a whole one within range. */
+function parseWhole(text: string, min: number, max: number, unit = 1): number | null {
+  const value = Number(text) / unit;
   return text.trim() !== '' && Number.isInteger(value) && value >= min && value <= max
     ? value : null;
 }
 export const parseSize = (text: string) => parseWhole(text, 1, MAX_SIZE);
+
+/** Typed as a card value, e.g. "11.25" or "17,500". Returned as a number of steps. */
+const parsePrice = (text: string, { minPrice, maxPrice, step }: Contract) =>
+  parseWhole(text.replaceAll(',', ''), minPrice, maxPrice, step);
 
 /**
  * What would happen if this order were sent now: walk the opposite side from
@@ -34,7 +37,7 @@ export const parseSize = (text: string) => parseWhole(text, 1, MAX_SIZE);
  * estimate, because the book can change before the order arrives.
  */
 function preview(
-  side: Side, opposite: Record<number, number>, size: number, limit: number | null,
+  side: Side, opposite: Record<number, number>, size: number, limit: number | null, step: number,
 ): string {
   const prices = Object.keys(opposite).map(Number)
     .filter(p => limit === null || (side === 'bid' ? p <= limit : p >= limit))
@@ -49,7 +52,7 @@ function preview(
   }
 
   if (filled === 0) return limit === null ? 'nothing to trade with' : 'rests in the book';
-  const average = `about ${(cost / filled).toFixed(2)}`;
+  const average = `about ${plain((cost / filled) * step)}`;
   if (filled === size) return `fills now, ${average}`;
   return limit === null
     ? `only ${filled} available, ${average}`
@@ -57,6 +60,7 @@ function preview(
 }
 
 interface Props {
+  contract: Contract;
   size: string;
   price: string;
   onSize: (text: string) => void;
@@ -64,7 +68,9 @@ interface Props {
   place: (side: Side, price: number | null) => void;
 }
 
-export function OrderTicket({ size: sizeText, price: priceText, onSize, onPrice, place }: Props) {
+export function OrderTicket(
+  { contract, size: sizeText, price: priceText, onSize, onPrice, place }: Props,
+) {
   const bids = useStore(s => s.bids);
   const asks = useStore(s => s.asks);
   const open = useStore(s => s.game?.phase === 'trading');
@@ -72,10 +78,11 @@ export function OrderTicket({ size: sizeText, price: priceText, onSize, onPrice,
 
   const atMarket = priceText.trim() === '';
   const size = parseSize(sizeText);
-  const price = parseWhole(priceText, MIN_PRICE, MAX_PRICE);
+  const price = parsePrice(priceText, contract);
+  const { step, minPrice, maxPrice } = contract;
   const error =
     size === null ? `Size must be a whole number from 1 to ${MAX_SIZE}.`
-    : !atMarket && price === null ? `Price must be a whole number from ${MIN_PRICE} to ${MAX_PRICE}.`
+    : !atMarket && price === null ? `Price must be from ${showPrice(minPrice, contract)} to ${showPrice(maxPrice, contract)}, in steps of ${plain(step, step < 1 ? 2 : 0)}.`
     : null;
 
   const button = (side: Side) => {
@@ -83,12 +90,12 @@ export function OrderTicket({ size: sizeText, price: priceText, onSize, onPrice,
     return (
       <button className={side === 'bid' ? 'buy' : 'sell'} disabled={!canTrade || error !== null}
         onClick={() => place(side, price)}>
-        <b>{verb} {size ?? '–'} at {atMarket ? 'market' : price ?? '–'}</b>
+        <b>{verb} {size ?? '–'} at {atMarket ? 'market' : price === null ? '–' : showPrice(price, contract)}</b>
         <span>
           {!open ? 'trading closed'
             : !canTrade ? 'watching'
             : size === null || error ? 'check size and price'
-            : preview(side, side === 'bid' ? asks : bids, size, price)}
+            : preview(side, side === 'bid' ? asks : bids, size, price, step)}
         </span>
       </button>
     );
@@ -107,10 +114,13 @@ export function OrderTicket({ size: sizeText, price: priceText, onSize, onPrice,
       </div>
       <div className="fields">
         <label>Price
-          <input type="number" min={MIN_PRICE} max={MAX_PRICE} placeholder="Market" value={priceText}
+          {/* Not type="number": there, a lone "-" reads as blank, which means market. */}
+          <input inputMode={minPrice < 0 ? 'text' : 'decimal'} autoComplete="off"
+            placeholder="Market" value={priceText}
             onChange={e => onPrice(e.target.value)} />
         </label>
         <button aria-pressed={atMarket} onClick={() => onPrice('')}>Market</button>
+        <small>Each step of {plain(step, step < 1 ? 2 : 0)} is 1 point of PnL per unit</small>
       </div>
       <div className="market">{button('bid')}{button('ask')}</div>
       <p className={error ? 'error' : 'hint'} role="status">

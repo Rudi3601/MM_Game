@@ -19,6 +19,7 @@ import { computeQuotes, MarketMakerBot } from './bots/MarketMakerBot';
 import { createMakers } from './bots/roster';
 import { createDeck } from './game/deck';
 import { CardGame } from './game/CardGame';
+import { TARGETS } from './game/targets';
 import { PLAYER_ID, TestClient } from './TestClient';
 
 function section(title: string): void {
@@ -37,7 +38,7 @@ section('SCENARIO 1 — The pricing rule at EV 35');
     [20, 'none / 34x5'],   // at the limit: stops bidding
   ];
   for (const [position, expected] of cases) {
-    const quotes = computeQuotes(35, position, config);
+    const quotes = computeQuotes(35, position, config, TARGETS.sum.contract);
     const show = (side: Side) => {
       const quote = quotes.find(q => q.side === side);
       return quote ? `${quote.price}x${quote.size}` : 'none';

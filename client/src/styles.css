@@ -95,6 +95,7 @@ section { background: var(--panel); border-radius: 6px; padding: 14px; }
 .room ul { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; }
 .room li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
 
+.rule { margin: 0 0 10px; }
 .cards { display: flex; gap: 8px; }
 .card {
   width: 58px; height: 80px; border-radius: 5px; background: #f4f4f1; color: #1b1d20;
@@ -112,7 +113,7 @@ dd { margin: 0; }
 .gain { color: var(--gain); }
 .loss { color: var(--loss); }
 
-.result { margin-bottom: 14px; }
+.result { margin: 10px 0 14px; }
 .result p:empty { display: none; }
 .results { width: 100%; border-collapse: collapse; }
 .results th { color: var(--muted); font-weight: normal; }

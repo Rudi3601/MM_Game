@@ -40,7 +40,7 @@ function describe(m: ServerMessage): string {
     case 'OrderBookDelta':    return `${m.side} ${m.price}: ${m.totalSize} units`;
     case 'TradeExecuted':     return `${m.trade.size} @ ${m.trade.price}, you: ${m.yourSide ?? 'not involved'}`;
     case 'OrderUpdate':       return `${m.order.id} ${m.order.status} ${m.order.filled}/${m.order.size}`;
-    case 'GameStateUpdate':   return `${m.phase}, ${m.revealedCards.length} shown, ${m.timerSeconds}s, true sum ${m.trueSum ?? 'hidden'}`;
+    case 'GameStateUpdate':   return `${m.phase}, ${m.revealedCards.length} shown, ${m.timerSeconds}s, true value ${m.trueValue ?? 'hidden'}`;
     case 'PositionUpdate':    return `position ${m.position}, total PnL ${m.totalPnL?.toFixed(2) ?? 'unknown'}`;
     case 'Rejected':          return m.reason;
     case 'RoomJoined':        return `${m.name} in room ${m.code}`;
@@ -141,12 +141,12 @@ function testSession(): void {
   got = drain();
   // The EV and true sum stay hidden in every message before settlement.
   for (const m of got.slice(0, -2)) {
-    if (m.type === 'GameStateUpdate') assert.ok(m.trueSum === null && m.evHistory === null);
+    if (m.type === 'GameStateUpdate') assert.ok(m.trueValue === null && m.evHistory === null);
     assert.equal(JSON.stringify(m).includes('currentEV'), false);
   }
   const settled = last(got, 'GameStateUpdate');
   assert.equal(settled.phase, 'settlement');
-  assert.equal(settled.trueSum, 32);
+  assert.equal(settled.trueValue, 32);
   assert.deepEqual(settled.evHistory!.map(ev => ev.toFixed(2)),
     ['35.00', '40.53', '36.88', '36.92', '31.08']);
   // Long 4 @ 32 and 5 @ 40, worth 32 each: 4 × 0 + 5 × -8 = -40
@@ -163,7 +163,7 @@ function testSession(): void {
 
 async function testSocket(): Promise<void> {
   section('SCENARIO 5 — Over a real WebSocket');
-  const server = startServer(0);
+  const server = startServer(0, undefined, null, () => new CardGame()); // trading the sum
   await new Promise(resolve => server.once('listening', resolve));
   const socket = new WebSocket(`ws://127.0.0.1:${(server.address() as AddressInfo).port}`);
 

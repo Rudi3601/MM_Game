@@ -17,6 +17,7 @@ import { strict as assert } from 'assert';
 import { randomUUID } from 'crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { ServerMessage } from '@click-trading/shared';
+import { CardGame } from './game/CardGame';
 import { GameRecord } from './server/records';
 import { Room } from './server/Room';
 import { as, ASHA, BEN, botGame, openDatabase, saveAs } from './TestDatabase';
@@ -47,7 +48,7 @@ async function profileOf(db: PGlite, userId: string): Promise<Profile> {
 /** A room where Ben sells 4 to Asha at 33, with the bots watching. */
 async function friendGame(): Promise<GameRecord> {
   let record: GameRecord;
-  const room = new Room('FRIEND', false, async r => { record = r; });
+  const room = new Room('FRIEND', false, async r => { record = r; }, () => new CardGame());
   const line = () => ({ send: (_: ServerMessage) => {}, close: () => {} });
   const asha = room.join('Asha', { seatToken: null, userId: ASHA }, line());
   const ben = room.join('Ben', { seatToken: null, userId: BEN }, line());

@@ -19,11 +19,14 @@ import { strict as assert } from 'assert';
 import { AddressInfo } from 'net';
 import { WebSocket } from 'ws';
 import { ClientMessage, RoomPlayer, ServerMessage, Side } from '@click-trading/shared';
+import { CardGame } from './game/CardGame';
 import { startServer } from './server/GameServer';
 import { MAX_PLAYERS, Member, Room } from './server/Room';
 import { EMPTY_ROOM_SECONDS, RoomManager } from './server/RoomManager';
 
 type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
+
+const dealSum = () => new CardGame(); // a random deck, always trading the sum
 
 function section(title: string): void {
   console.log(`\n${'─'.repeat(60)}\n ${title}\n${'─'.repeat(60)}`);
@@ -62,7 +65,7 @@ function refused(action: () => unknown, reason: string): void {
 }
 
 function testRooms(): void {
-  const manager = new RoomManager();
+  const manager = new RoomManager(null, dealSum);
 
   section('SCENARIO 1 — Creating and joining');
   const room = manager.create(false);
@@ -133,7 +136,7 @@ function testRooms(): void {
   const pnls = () => ashaAgain.last('RoomState').players.map(p => p.finalPnL);
   assert.deepEqual(pnls(), [null, null, null]); // hidden until settlement
   while (ashaAgain.last('GameStateUpdate').phase !== 'settlement') ashaAgain.send({ type: 'FastForward' });
-  const sum = ashaAgain.last('GameStateUpdate').trueSum!;
+  const sum = ashaAgain.last('GameStateUpdate').trueValue!;
   const edge = 4 * (sum - 34);
   for (const p of ashaAgain.last('RoomState').players) {
     console.log(`  ${p.name.padEnd(5)} ${p.finalPnL === null ? 'watched' : p.finalPnL.toFixed(0)}`);
@@ -172,7 +175,7 @@ function testRooms(): void {
 
 async function testSockets(): Promise<void> {
   section('SCENARIO 7 — Two friends over real WebSockets');
-  const server = startServer(0);
+  const server = startServer(0, undefined, null, dealSum);
   await new Promise(resolve => server.once('listening', resolve));
   const url = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`;
 

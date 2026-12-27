@@ -6,6 +6,8 @@ import { readdirSync, readFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { PGlite } from '@electric-sql/pglite';
 import { createBots } from './bots/roster';
+import { CardGame } from './game/CardGame';
+import { Target } from './game/targets';
 import { GameSession } from './server/GameSession';
 import { buildRecord, GameRecord } from './server/records';
 
@@ -43,9 +45,12 @@ export async function as<T>(db: PGlite, role: string, action: () => Promise<T>):
 export const saveAs = (db: PGlite, role: string, game: GameRecord) =>
   as(db, role, () => db.query('select public.save_game($1::jsonb)', [JSON.stringify(game)]));
 
-/** A game against the bots, by a player who buys 1 at market in each window. */
-export function botGame({ quick }: { quick: boolean }): GameRecord {
-  const session = new GameSession(undefined, createBots());
+/**
+ * A game against the bots, by a player who buys 1 at market in each window.
+ * Trades the sum unless told otherwise.
+ */
+export function botGame({ quick, target }: { quick: boolean; target?: Target }): GameRecord {
+  const session = new GameSession(() => new CardGame(undefined, target), createBots());
   session.addPlayer('player_1', () => {});
   session.startGame();
   while (session.inProgress) {

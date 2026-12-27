@@ -16,8 +16,8 @@
 import { strict as assert } from 'assert';
 import { Card } from '@click-trading/shared';
 import { createDeck, shuffle } from './game/deck';
-import { expectedSum } from './game/EVCalculator';
 import { CardGame } from './game/CardGame';
+import { TARGETS } from './game/targets';
 import { PositionTracker } from './engine/PositionTracker';
 
 function section(title: string): void {
@@ -29,6 +29,7 @@ function assertClose(actual: number, expected: number): void {
 }
 
 const deck = createDeck();
+const expectedSum = TARGETS.sum.ev;
 const name = (c: Card) => `${c.rank} of ${c.suit}`;
 const card = (rank: Card['rank'], suit: Card['suit']) =>
   deck.find(c => c.rank === rank && c.suit === suit)!;
@@ -44,8 +45,8 @@ section('SCENARIO 1 — The deck');
 
 section('SCENARIO 2 — Reveal a King from a fresh deck');
 {
-  const before = expectedSum([], 5);
-  const after = expectedSum([card('K', 'spades')], 4);
+  const before = expectedSum([]);
+  const after = expectedSum([card('K', 'spades')]);
   assertClose(before, 5 * 364 / 52);
   assertClose(after, 13 + 4 * 351 / 51);
   console.log(`  Each hidden card: ${(364 / 52).toFixed(2)} → ${(351 / 51).toFixed(2)}  (down)`);
@@ -56,9 +57,9 @@ section('SCENARIO 3 — On average, a reveal does not move the EV');
 {
   // Try every possible next card and average the EVs that would result.
   const revealed = [card('K', 'spades'), card('3', 'hearts')];
-  const now = expectedSum(revealed, 3);
+  const now = expectedSum(revealed);
   const unseen = deck.filter(c => !revealed.includes(c));
-  const nextEVs = unseen.map(c => expectedSum([...revealed, c], 2));
+  const nextEVs = unseen.map(c => expectedSum([...revealed, c]));
   const average = nextEVs.reduce((a, b) => a + b, 0) / nextEVs.length;
   assertClose(average, now);
   console.log(`  EV now: ${now.toFixed(4)}   average EV after the next card: ${average.toFixed(4)}`);
@@ -85,7 +86,7 @@ section('SCENARIO 4 — A full round');
     let state = game.getState();
     assert.equal(state.phase, 'trading');
     assert.equal(state.timerSeconds, 30);
-    assert.equal(state.trueSum, null);
+    assert.equal(state.trueValue, null);
     assert.deepEqual(state.revealedCards, deal.slice(0, shown));
     assert.equal(state.hiddenCount, 5 - shown);
     console.log(`  Trading with ${shown} shown   EV=${state.currentEV.toFixed(2)}`);
@@ -103,18 +104,18 @@ section('SCENARIO 4 — A full round');
     state = game.getState();
     assert.equal(state.phase, 'revealing');
     assert.equal(state.timerSeconds, 3);
-    assert.equal(state.trueSum, null);
+    assert.equal(state.trueValue, null);
     console.log(`    revealed: ${name(deal[shown])}`);
     for (let i = 0; i < 3; i++) game.tick();
   }
 
   const end = game.getState();
   assert.equal(end.phase, 'settlement');
-  assert.equal(end.trueSum, 32);
+  assert.equal(end.trueValue, 32);
   assertClose(end.currentEV, 32);
   game.fastForward(); // settlement is final
   assert.equal(game.getState().phase, 'settlement');
-  console.log(`  Settlement: true sum = ${end.trueSum}`);
+  console.log(`  Settlement: true sum = ${end.trueValue}`);
 }
 
 section('SCENARIO 5 — A stale quote, settled at the true sum');
@@ -138,7 +139,7 @@ section('SCENARIO 5 — A stale quote, settled at the true sum');
   console.log(`  Maker sells 5 @ 36 when EV is ${ev.toFixed(2)}: expected PnL ${expected.toFixed(2)}`);
 
   while (game.getState().phase !== 'settlement') game.fastForward();
-  const final = tracker.getSnapshot('maker', game.getState().trueSum!).totalPnL;
+  const final = tracker.getSnapshot('maker', game.getState().trueValue!).totalPnL;
   assert.equal(final, 20);
   console.log(`  Low cards follow, the sum is 32: actual PnL +${final.toFixed(2)}`);
   console.log('  A bad trade that made money. Judge trades by EV, not by outcome.');

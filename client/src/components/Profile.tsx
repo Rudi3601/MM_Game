@@ -100,7 +100,7 @@ function Details({ record: { games, pnl, edge, units, opponents, history } }: { 
                 </td>
                 <td>{g.units}</td>
                 <td className={pnlClass(g.edge)}>{signed(g.edge)}</td>
-                <td className={pnlClass(g.pnl)}>{signed(g.pnl, 0)}</td>
+                <td className={pnlClass(g.pnl)}>{signed(g.pnl)}</td>
               </tr>
             ))}
           </tbody>

@@ -1,18 +1,21 @@
 // =============================================================================
 // server/src/game/CardGame.ts
 //
-// One round of Card Sum: deals five cards, reveals them one at a time, and
-// runs the clock. It knows nothing about orders, trades or PnL.
+// One game: deals five cards, reveals them one at a time, and runs the clock.
+// The target says what the cards add up to (see targets.ts). This class knows
+// nothing about orders, trades or PnL.
 //
 // THE STATE MACHINE:
 //
 //   waiting ──start()──► trading ──► revealing ──► settlement
-//                           ▲            │         (all 5 cards shown)
+//                           ▲            │         (result certain)
 //                           └────────────┘
-//                         (cards still hidden)
+//                        (result still open)
 //
 //   So there are five trading windows, with 0, 1, 2, 3 and 4 cards showing.
-//   Once the fifth card is shown the sum is known and nothing is left to trade.
+//   Once the result is certain, nothing is left to trade. That is always so after
+//   the fifth card, and sometimes sooner: a King settles the max at once. The
+//   cards left over are then turned up too.
 //
 // WHO RUNS THE CLOCK (Decision 11):
 //   This class never calls setTimeout. The server calls tick() once a second.
@@ -23,9 +26,8 @@
 
 import { Card, GamePhase, GameState } from '@click-trading/shared';
 import { createDeck, shuffle } from './deck';
-import { expectedSum } from './EVCalculator';
+import { CARDS_PER_GAME, Target, TARGETS } from './targets';
 
-const CARDS_PER_GAME = 5;
 const TRADING_SECONDS = 30;
 const REVEALING_SECONDS = 3;
 
@@ -36,10 +38,16 @@ export class CardGame {
   private revealedCount = 0;
   private phase: GamePhase = 'waiting';
   private timerSeconds = 0;
+  /** The EV with 0, 1, 2... cards showing. Grows with each reveal. */
+  private readonly evs: number[];
 
   /** @param deck  Cards to deal from the top. Tests pass a known order. */
-  constructor(deck: Card[] = shuffle(createDeck())) {
+  constructor(
+    deck: Card[] = shuffle(createDeck()),
+    private readonly target: Target = TARGETS.sum,
+  ) {
     this.cards = deck.slice(0, CARDS_PER_GAME);
+    this.evs = [target.ev([])];
   }
 
   /** Open the first trading window. */
@@ -65,25 +73,22 @@ export class CardGame {
   /** Everything public, plus the EV it implies. Never includes hidden cards. */
   getState(): GameState {
     const revealedCards = this.cards.slice(0, this.revealedCount);
-    const hiddenCount = this.cards.length - this.revealedCount;
     return {
       phase: this.phase,
+      contract: this.target.contract,
       revealedCards,
-      hiddenCount,
-      currentEV: expectedSum(revealedCards, hiddenCount),
+      hiddenCount: this.cards.length - this.revealedCount,
+      soFar: this.revealedCount > 0 ? this.target.value(revealedCards) : null,
+      currentEV: this.evs[this.evs.length - 1],
       timerSeconds: this.timerSeconds,
-      trueSum: this.phase === 'settlement'
-        ? this.cards.reduce((sum, card) => sum + card.value, 0)
-        : null,
+      trueValue: this.phase === 'settlement' ? this.target.value(this.cards) : null,
     };
   }
 
   /** The EV during each trading window. Null until settlement. */
   getEVHistory(): number[] | null {
     if (this.phase !== 'settlement') return null;
-    return this.cards.map((_, shown) =>
-      expectedSum(this.cards.slice(0, shown), this.cards.length - shown)
-    );
+    return this.evs.slice(0, -1); // nobody traded after the last reveal
   }
 
   private isTimed(): boolean {
@@ -94,10 +99,12 @@ export class CardGame {
   private advance(): void {
     if (this.phase === 'trading') {
       this.revealedCount++;
+      this.evs.push(this.target.ev(this.cards.slice(0, this.revealedCount)));
       this.enterPhase('revealing', REVEALING_SECONDS);
-    } else if (this.revealedCount < this.cards.length) {
+    } else if (!this.target.isDecided(this.cards.slice(0, this.revealedCount))) {
       this.enterPhase('trading', TRADING_SECONDS);
     } else {
+      this.revealedCount = this.cards.length;
       this.enterPhase('settlement', 0);
     }
   }

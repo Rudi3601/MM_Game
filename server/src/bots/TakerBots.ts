@@ -50,7 +50,7 @@ function chooseSide(market: MarketAccess, value: number, minEdge: number): Side 
 
 export class NoiseTaker implements Bot {
   private readonly config: TakerConfig = { activity: 0.5, maxSize: 10, maxPosition: 50 };
-  private readonly maxError = 4; // its guess is anywhere within EV ± 4
+  private readonly maxError = 4; // its guess is anywhere within EV ± 4 price steps
 
   /** @param random  Source of randomness. Tests pass a fixed sequence. */
   constructor(readonly id = 'bot_noise', private readonly random = Math.random) {}

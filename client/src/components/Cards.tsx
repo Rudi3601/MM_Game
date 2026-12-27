@@ -1,3 +1,4 @@
+import { plain } from '../format';
 import { setEstimate, useStore } from '../store';
 
 const SUITS = { hearts: '♥', diamonds: '♦', clubs: '♣', spades: '♠' };
@@ -7,12 +8,13 @@ export function Cards() {
   const estimates = useStore(s => s.estimates);
   if (!game) return null;
 
+  const { contract, soFar } = game;
   const shown = game.revealedCards.length;
-  const shownSum = game.revealedCards.reduce((sum, card) => sum + card.value, 0);
 
   return (
     <section>
-      <h2>Cards <small>A = 1, J = 11, Q = 12, K = 13, one deck</small></h2>
+      <h2>{contract.name} <small>A = 1, J = 11, Q = 12, K = 13, one deck</small></h2>
+      <p className="rule">{contract.rule}</p>
       <div className="cards">
         {game.revealedCards.map((card, i) => (
           <div key={i} className={`card ${card.suit}`}>{card.rank}{SUITS[card.suit]}</div>
@@ -21,12 +23,12 @@ export function Cards() {
           <div key={`hidden${i}`} className="card hidden" aria-label="Hidden card" />
         ))}
       </div>
-      <p>Shown so far: <b>{shownSum}</b></p>
+      <p>{contract.name} so far: <b>{soFar === null ? '–' : plain(soFar, 0)}</b></p>
       {game.phase === 'trading' && (
         <label className="estimate">
-          Your EV for the final sum
+          Your EV for the final result
           <input
-            type="number" step="0.01" placeholder="e.g. 36.5"
+            type="number" step="any"
             value={estimates[shown] ?? ''}
             onChange={e => setEstimate(shown, e.target.value)}
           />

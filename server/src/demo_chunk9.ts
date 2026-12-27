@@ -29,6 +29,8 @@ section('SCENARIO 1 — Who trades with a quote, when the EV is 35');
     let action = 'nothing';
     bot.act({
       currentEV: 35,
+      minPrice: 6,
+      maxPrice: 64,
       getBestLevel: side => level(side === 'bid' ? bid : ask),
       getPosition: () => position,
       getOpenOrders: () => [],

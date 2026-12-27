@@ -30,7 +30,9 @@ A browser-based click trading platform where the user practices market making ag
 - Timer: Hybrid — fixed timer per phase, player can fast-forward
 - Order types: Limit orders + Market orders
 - Dealing: Single 52-card deck, no replacement
-- Card values: A = 1, 2-10 face value, J = 11, Q = 12, K = 13 (opening EV = 35)
+- Card values: A = 1, 2-10 face value, J = 11, Q = 12, K = 13 (opening EV of the sum = 35)
+- Targets: Sum, max, range, red minus black, product. Each has its own price step, worth 1 point of PnL per unit; the trading side counts in steps
+- Sessions (being built): Five rounds, each target once in random order, PnL adds up
 - Reveals: All resting orders are cancelled; each trading window starts with an empty book
 - PnL accounting: Average cost, marked to mid (not shown if the book is one-sided)
 - EV: Hidden from the player until settlement; never sent to the client before then
@@ -49,7 +51,7 @@ Backend owns: game engine, order book, matching engine, bots, PnL
 Frontend owns: rendering only — dumb view of server state
 
 ## Games Implemented
-- [x] Card Sum (5 cards, reveal one at a time, trade the sum)
+- [x] Card games (5 cards, revealed one at a time): trade the sum, max, range, red minus black or product (`server/src/game/targets.ts`)
 
 ## Bot Roster
 - [x] Inventory-Skew Market Maker (`bot_mm`)
@@ -79,6 +81,7 @@ Chunks completed will be listed here as we go.
 - [x] Chunk 13: Google sign-in (`server/src/server/auth.ts`, `client/src/auth.ts`). Tested against a stand-in; needs a real Supabase project to use
 - [x] Chunk 14: Edge versus luck (`server/src/engine/attribution.ts`), and saving finished games (`server/src/server/records.ts`, `server/db/001_games.sql`). Tested on a local Postgres, not on Supabase itself
 - [x] Chunk 15: Private profile page with an edge and PnL chart (`client/src/components/Profile.tsx`, `EdgeChart.tsx`, `server/db/002_profile.sql`)
+- [x] Chunk 16: Five targets with exact EVs, a price step for each, price limits and early finish (`server/src/game/targets.ts`, `EVCalculator.ts`). Each game picks one at random until sessions are built
 
 ## Roadmap: Public Multiplayer Version
 Goal: Google sign-in, single player or friend rooms (max 100), saved records and profiles. Play money only.
@@ -86,6 +89,9 @@ Goal: Google sign-in, single player or friend rooms (max 100), saved records and
 - [x] Google sign-in
 - [x] Saved records (Postgres)
 - [x] Profile page (private)
+- [x] Five targets with their own price steps
+- [ ] Five-round sessions, with a running score
+- [ ] Save sessions, and show the record by target
 - [ ] Message batching and a load test for large rooms
 - [ ] Public launch: hosting, limits, legal pages
 - [ ] Records others can see (friends or a leaderboard), with cheating protection

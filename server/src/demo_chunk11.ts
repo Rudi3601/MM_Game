@@ -137,7 +137,7 @@ section('SCENARIO 5 — 100 players and all five bots, one full game');
   const ms = Number(process.hrtime.bigint() - started) / 1e6;
 
   // Each player's PnL must match the server's trade record.
-  const trueSum = last(players[0], 'GameStateUpdate')!.trueSum!;
+  const trueSum = last(players[0], 'GameStateUpdate')!.trueValue!;
   const expected = new Map<string, number>();
   for (const t of room.getTrades()) {
     const profit = t.size * (trueSum - t.price) * (t.aggressorSide === 'bid' ? 1 : -1);

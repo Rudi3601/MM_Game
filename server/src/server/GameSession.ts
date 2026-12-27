@@ -17,9 +17,13 @@
 //   When a trading window closes, every resting order is cancelled. Orders are
 //   only accepted while trading is open, so each window starts with an empty
 //   book. Positions and PnL carry over until the game settles.
+//
+// UNITS:
+//   The game deals in card values, and trading deals in price steps. This class
+//   is where the two meet: price = value / step (see targets.ts).
 // =============================================================================
 
-import { Card, MsgPlaceOrder, Order, ServerMessage, Side, Trade } from '@click-trading/shared';
+import { Card, Contract, MsgPlaceOrder, Order, ServerMessage, Side, Trade } from '@click-trading/shared';
 import { OrderBook } from '../engine/OrderBook';
 import { MatchingEngine } from '../engine/MatchingEngine';
 import { PositionTracker } from '../engine/PositionTracker';
@@ -33,10 +37,14 @@ export interface RecordedTrade extends Trade {
   cardsShown: number;
 }
 
-/** A finished game, with everything needed to score and save it. */
+/**
+ * A finished game, with everything needed to score and save it. The true value,
+ * the EVs and the trade prices are all in price steps.
+ */
 export interface SettledGame {
+  contract: Contract;
   cards: Card[];
-  trueSum: number;
+  trueValue: number;
   evs: number[]; // while 0, 1, 2... cards were showing
   trades: readonly RecordedTrade[];
   botIds: string[];
@@ -86,8 +94,9 @@ export class GameSession {
 
   /** One trader's result, or null until the game has settled. */
   getFinalPnL(ownerId: string): number | null {
-    const { trueSum } = this.game.getState();
-    return trueSum === null ? null : this.tracker.getSnapshot(ownerId, trueSum).totalPnL;
+    const { trueValue, contract } = this.game.getState();
+    if (trueValue === null) return null;
+    return this.tracker.getSnapshot(ownerId, trueValue / contract.step).totalPnL;
   }
 
   /**
@@ -122,11 +131,16 @@ export class GameSession {
 
   /** The finished game, or null before settlement. Server use only. */
   getSettledGame(): SettledGame | null {
-    const { revealedCards, trueSum } = this.game.getState();
+    const { contract, revealedCards, trueValue } = this.game.getState();
     const evs = this.game.getEVHistory();
-    if (trueSum === null || evs === null) return null;
+    if (trueValue === null || evs === null) return null;
     return {
-      cards: revealedCards, trueSum, evs, trades: this.trades, botIds: this.bots.map(b => b.id),
+      contract,
+      cards: revealedCards,
+      trueValue: trueValue / contract.step,
+      evs: evs.map(ev => ev / contract.step),
+      trades: this.trades,
+      botIds: this.bots.map(b => b.id),
     };
   }
 
@@ -160,9 +174,14 @@ export class GameSession {
 
   /** Place an order for the player or a bot. Fields must already be valid. */
   placeOrder(ownerId: string, request: Omit<MsgPlaceOrder, 'type'>): void {
-    const { phase, revealedCards } = this.game.getState();
+    const { phase, contract, revealedCards } = this.game.getState();
     if (phase !== 'trading') {
       this.reject(ownerId, 'Trading is closed');
+      return;
+    }
+    const { minPrice, maxPrice, step } = contract;
+    if (request.price !== null && (request.price < minPrice || request.price > maxPrice)) {
+      this.reject(ownerId, `Price must be from ${minPrice * step} to ${maxPrice * step}`);
       return;
     }
 
@@ -252,10 +271,13 @@ export class GameSession {
    * event, so a human has up to a second to hit a quote before it moves.
    */
   private runBots(): void {
-    const { currentEV } = this.game.getState();
+    const { contract, currentEV: value } = this.game.getState();
+    const currentEV = value / contract.step;
     for (const bot of this.bots) {
       bot.act({
         currentEV,
+        minPrice: contract.minPrice,
+        maxPrice: contract.maxPrice,
         getBestLevel: side => this.book.getDepth(side, 1)[0] ?? null,
         getPosition: () => this.tracker.getSnapshot(bot.id, currentEV).position,
         getOpenOrders: () => this.book.getOrdersByOwner(bot.id),
@@ -321,17 +343,18 @@ export class GameSession {
 
   private gameStateMessage(): ServerMessage {
     // currentEV stays on the server: the players have to work it out.
-    const { phase, revealedCards, hiddenCount, timerSeconds, trueSum } = this.game.getState();
+    const { currentEV, ...shown } = this.game.getState();
     return {
       type: 'GameStateUpdate',
-      phase, revealedCards, hiddenCount, timerSeconds, trueSum,
+      ...shown,
       evHistory: this.game.getEVHistory(),
     };
   }
 
   private positionMessage(playerId: string): ServerMessage {
-    // Value the position at the true sum once settled, otherwise at the mid.
-    const mark = this.game.getState().trueSum ?? this.book.getMid();
+    // Value the position at the true value once settled, otherwise at the mid.
+    const { trueValue, contract } = this.game.getState();
+    const mark = trueValue === null ? this.book.getMid() : trueValue / contract.step;
     const { position, realizedPnL, unrealizedPnL, totalPnL } =
       this.tracker.getSnapshot(playerId, mark ?? 0);
 

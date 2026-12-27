@@ -1,7 +1,7 @@
 // =============================================================================
 // server/src/game/deck.ts
 //
-// A standard 52-card deck, valued for the Card Sum game.
+// A standard 52-card deck, with the value of each card.
 // =============================================================================
 
 import { Card } from '@click-trading/shared';

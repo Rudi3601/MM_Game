@@ -13,8 +13,6 @@
 import { ClientMessage } from '@click-trading/shared';
 
 const MAX_ORDER_SIZE = 100; // fat-finger limit
-const MIN_PRICE = 6;        // A A A A 2, the lowest possible sum
-const MAX_PRICE = 64;       // K K K K Q, the highest
 
 // Letters (in any language), digits and a little punctuation. This keeps out
 // line breaks and most invisible characters.
@@ -95,11 +93,11 @@ export function parseClientMessage(raw: string): ClientMessage {
       if (!isPositiveInteger(size) || size > MAX_ORDER_SIZE) {
         throw new RequestError(`size must be a whole number from 1 to ${MAX_ORDER_SIZE}`);
       }
-      // Whole-number prices mean a tick size of 1. Integers are also safe as
-      // Map keys in the book; floats are not (0.1 + 0.2 !== 0.3).
-      if (orderType === 'limit'
-        && !(isPositiveInteger(price) && price >= MIN_PRICE && price <= MAX_PRICE)) {
-        throw new RequestError(`limit price must be a whole number from ${MIN_PRICE} to ${MAX_PRICE}`);
+      // Prices are whole numbers of steps. Integers are safe as Map keys in the
+      // book; floats are not (0.1 + 0.2 !== 0.3). GameSession checks the price
+      // limits, because they depend on what is being traded.
+      if (orderType === 'limit' && !Number.isSafeInteger(price)) {
+        throw new RequestError('limit price must be a whole number of steps');
       }
       if (orderType === 'market' && price !== null) {
         throw new RequestError('market orders must have a null price');

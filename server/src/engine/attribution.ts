@@ -38,13 +38,13 @@ export interface Performance {
  * @param evs  The EV while 0, 1, 2... cards were showing.
  */
 export function attributePnL(
-  fills: readonly Fill[], evs: number[], trueSum: number,
+  fills: readonly Fill[], evs: number[], trueValue: number,
 ): Map<string, Performance> {
   const results = new Map<string, Performance>();
 
   const add = (trader: string, signedSize: number, { price, cardsShown }: Fill) => {
     const r = results.get(trader) ?? { pnl: 0, edge: 0, units: 0 };
-    r.pnl += signedSize * (trueSum - price);
+    r.pnl += signedSize * (trueValue - price);
     r.edge += signedSize * (evs[cardsShown] - price);
     r.units += Math.abs(signedSize);
     results.set(trader, r);

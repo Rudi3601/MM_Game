@@ -9,7 +9,7 @@
 // PLAYING OR WATCHING (Decision 22):
 //   Whoever is connected when a game starts plays it. Anyone who arrives later
 //   sees everything but can't trade until the next game, so every result covers
-//   the same five rounds.
+//   the whole game.
 //
 // SEATS AND TOKENS:
 //   Joining gives the client a random secret, the seat token. Showing it again
@@ -30,6 +30,7 @@ import { randomUUID } from 'crypto';
 import { ClientMessage, MsgGameResult, ServerMessage } from '@click-trading/shared';
 import { createBots } from '../bots/roster';
 import { CardGame } from '../game/CardGame';
+import { randomTarget } from '../game/targets';
 import { GameSession } from './GameSession';
 import { RequestError } from './protocol';
 import { buildRecord, GameRecord, SaveGame } from './records';
@@ -59,6 +60,9 @@ export interface Member {
   result: MsgGameResult | null;  // null until that game settles
 }
 
+/** A fresh deck, and a target picked at random. */
+export const dealAnyTarget = () => new CardGame(undefined, randomTarget());
+
 type RoomRequest = Exclude<ClientMessage, { type: 'CreateRoom' | 'JoinRoom' }>;
 
 export class Room {
@@ -76,7 +80,7 @@ export class Room {
     readonly code: string,
     readonly solo: boolean,
     private readonly saveGame: SaveGame | null = null,
-    dealGame?: () => CardGame,
+    dealGame: () => CardGame = dealAnyTarget,
   ) {
     this.session = new GameSession(dealGame);
   }

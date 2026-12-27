@@ -19,13 +19,17 @@
 //   Skew discourages building inventory, but cannot stop a determined seller.
 //   The limit can: near it, the bot shrinks and then pulls the quote that would
 //   take it further. Skew is a price control; the limit is a hard risk control.
+//
+// UNITS:
+//   Prices and the EV are in price steps (see targets.ts). That is why the same
+//   settings work whether it is trading the sum or the product.
 // =============================================================================
 
 import { Side } from '@click-trading/shared';
-import { Bot, MarketAccess } from './Bot';
+import { Bot, MarketAccess, PriceLimits } from './Bot';
 
 export interface MarketMakerConfig {
-  halfSpread: number;   // distance from the centre to each quote
+  halfSpread: number;   // distance from the centre to each quote, in price steps
   skewPerUnit: number;  // how far the centre moves per unit held (0 = no skew)
   quoteSize: number;    // units offered on each side
   maxPosition: number;  // never go beyond this, long or short
@@ -49,12 +53,17 @@ export interface Quote {
 // Floating-point guard: 32.99999999 must round to the same tick as 33.
 const EPSILON = 1e-9;
 
+const clamp = (x: number, low: number, high: number) => Math.min(Math.max(x, low), high);
+
 /** All the quotes the bot wants, best price first, given fair value and what it already holds. */
-export function computeQuotes(ev: number, position: number, config: MarketMakerConfig): Quote[] {
+export function computeQuotes(
+  ev: number, position: number, config: MarketMakerConfig, { minPrice, maxPrice }: PriceLimits,
+): Quote[] {
   const { halfSpread, skewPerUnit, quoteSize, maxPosition, levels } = config;
   const centre = ev - skewPerUnit * position;
-  const bestBid = Math.floor(centre - halfSpread + EPSILON);
-  const bestAsk = Math.ceil(centre + halfSpread - EPSILON);
+  // Stay within the possible prices, and leave room for the other side.
+  const bestBid = clamp(Math.floor(centre - halfSpread + EPSILON), minPrice, maxPrice - 1);
+  const bestAsk = clamp(Math.ceil(centre + halfSpread - EPSILON), minPrice + 1, maxPrice);
 
   // How much more it may buy or sell. Shared across levels, best price first,
   // so even if every quote fills at once the limit still holds.
@@ -63,8 +72,8 @@ export function computeQuotes(ev: number, position: number, config: MarketMakerC
 
   const quotes: Quote[] = [];
   for (let level = 0; level < levels; level++) {
-    const bidSize = Math.min(quoteSize, canBuy);
-    const askSize = Math.min(quoteSize, canSell);
+    const bidSize = bestBid - level >= minPrice ? Math.min(quoteSize, canBuy) : 0;
+    const askSize = bestAsk + level <= maxPrice ? Math.min(quoteSize, canSell) : 0;
     if (bidSize > 0) quotes.push({ side: 'bid', price: bestBid - level, size: bidSize });
     if (askSize > 0) quotes.push({ side: 'ask', price: bestAsk + level, size: askSize });
     canBuy -= bidSize;
@@ -83,7 +92,7 @@ export class MarketMakerBot implements Bot {
   act(market: MarketAccess): void {
     // Leave a quote alone if it is already right: cancelling and replacing it
     // would send it to the back of the queue and lose its time priority.
-    const missing = computeQuotes(market.currentEV, market.getPosition(), this.config);
+    const missing = computeQuotes(market.currentEV, market.getPosition(), this.config, market);
     for (const order of market.getOpenOrders()) {
       const match = missing.findIndex(quote =>
         quote.side === order.side &&

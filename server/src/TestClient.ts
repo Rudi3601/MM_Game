@@ -3,7 +3,7 @@
 import { ServerMessage, Side } from '@click-trading/shared';
 import { Bot } from './bots/Bot';
 import { CardGame } from './game/CardGame';
-import { expectedSum } from './game/EVCalculator';
+import { TARGETS } from './game/targets';
 import { GameSession } from './server/GameSession';
 
 export const PLAYER_ID = 'player';
@@ -61,7 +61,8 @@ export class TestClient {
         this.totalPnL = m.totalPnL;
         break;
       case 'GameStateUpdate':
-        this.ev = expectedSum(m.revealedCards, m.hiddenCount); // not sent: work it out
+        // Not sent, so work it out. In price steps, like every price.
+        this.ev = TARGETS[m.contract.id].ev(m.revealedCards) / m.contract.step;
         this.phase = m.phase;
         break;
     }

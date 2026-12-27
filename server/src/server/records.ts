@@ -15,7 +15,7 @@
 
 import { randomUUID } from 'crypto';
 import { createClient } from '@supabase/supabase-js';
-import { Card, Side } from '@click-trading/shared';
+import { Card, Side, TargetId } from '@click-trading/shared';
 import { attributePnL, Fill, Performance } from '../engine/attribution';
 import { SettledGame } from './GameSession';
 
@@ -35,15 +35,20 @@ export interface TradeRecord extends Fill {
   tradedAt: string;
 }
 
-/** The field names are read by save_game() in 001_games.sql. */
+/**
+ * The field names are read by save_game() in 001_games.sql. The true value, the
+ * EVs and the trade prices are in price steps.
+ */
 export interface GameRecord {
   id: string;
   solo: boolean;
   startedAt: string;
   settledAt: string;
+  target: TargetId;
+  step: number;  // one price step, as a card value
   cards: Card[]; // in the order they were shown
-  trueSum: number;
-  evs: number[]; // while 0, 1, 2, 3 and 4 cards were showing
+  trueValue: number;
+  evs: number[]; // one per trading window, so while 0, 1, 2... cards were showing
   traders: TraderRecord[];
   trades: TradeRecord[];
 }
@@ -57,7 +62,7 @@ export function buildRecord(
   solo: boolean,
   startedAt: Date,
 ): GameRecord {
-  const { cards, trueSum, evs } = game;
+  const { contract, cards, trueValue, evs } = game;
   const trades = game.trades.map((t, i): TradeRecord => ({
     seq: i + 1,
     cardsShown: t.cardsShown,
@@ -69,7 +74,7 @@ export function buildRecord(
     tradedAt: new Date(t.timestamp).toISOString(),
   }));
 
-  const results = attributePnL(trades, evs, trueSum);
+  const results = attributePnL(trades, evs, trueValue);
   const traders = [
     ...players.map(p => ({ ...p, isBot: false })),
     ...game.botIds.map(id => ({ trader: id, userId: null, name: id, isBot: true })),
@@ -80,7 +85,9 @@ export function buildRecord(
     solo,
     startedAt: startedAt.toISOString(),
     settledAt: new Date().toISOString(),
-    cards, trueSum, evs, traders, trades,
+    target: contract.id,
+    step: contract.step,
+    cards, trueValue, evs, traders, trades,
   };
 }
 

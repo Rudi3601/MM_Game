@@ -13,6 +13,7 @@
 
 import { WebSocketServer, WebSocket } from 'ws';
 import { ClientMessage, MsgCreateRoom, MsgJoinRoom } from '@click-trading/shared';
+import { CardGame } from '../game/CardGame';
 import { signInUnavailable, VerifyUser } from './auth';
 import { parseClientMessage, RequestError } from './protocol';
 import { SaveGame } from './records';
@@ -25,13 +26,15 @@ const HEARTBEAT_MS = 30_000;
  * Start listening on this machine only. Port 0 picks any free port.
  * @param verifyUser  Checks sign-ins. Without it, everyone plays as a guest.
  * @param saveGame    Stores finished games. Without it, nothing is kept.
+ * @param dealGame    Creates each game. Tests pass one with a known target.
  */
 export function startServer(
   port: number, verifyUser: VerifyUser = signInUnavailable, saveGame: SaveGame | null = null,
+  dealGame?: () => CardGame,
 ): WebSocketServer {
   // 8 KB leaves plenty of room for an access token, the largest thing we accept.
   const server = new WebSocketServer({ host: '127.0.0.1', port, maxPayload: 8192 });
-  const rooms = new RoomManager(saveGame);
+  const rooms = new RoomManager(saveGame, dealGame);
   const clock = setInterval(() => rooms.tick(), 1000);
   server.on('close', () => clearInterval(clock));
   server.on('connection', socket => handleConnection(socket, rooms, verifyUser));

@@ -12,15 +12,23 @@
 // =============================================================================
 
 import { useEffect, useRef, useState } from 'react';
-import type { Order, Side } from '@click-trading/shared';
+import type { Contract, Order, Side } from '@click-trading/shared';
 import { send } from '../connection';
+import { showPrice } from '../format';
 import { useCanTrade, useStore } from '../store';
-import { MAX_PRICE, MIN_PRICE, OrderTicket, parseSize } from './OrderTicket';
-
-// Every possible final sum, highest first.
-const PRICES = Array.from({ length: MAX_PRICE - MIN_PRICE + 1 }, (_, i) => MAX_PRICE - i);
+import { OrderTicket, parseSize } from './OrderTicket';
 
 export function Ladder() {
+  const contract = useStore(s => s.game?.contract);
+  // A new target means new prices, so start again: no old price left in the
+  // ticket, and the view back in the middle.
+  return contract ? <Prices key={contract.id} contract={contract} /> : null;
+}
+
+function Prices({ contract }: { contract: Contract }) {
+  const { minPrice, maxPrice } = contract;
+  // Every allowed price, highest first.
+  const prices = Array.from({ length: maxPrice - minPrice + 1 }, (_, i) => maxPrice - i);
   const bids = useStore(s => s.bids);
   const asks = useStore(s => s.asks);
   const orders = useStore(s => s.orders);
@@ -38,12 +46,14 @@ export function Ladder() {
   const hasMarket = bestBid !== null || bestAsk !== null;
 
   const centre = (onlyIfHidden = false) => {
-    const price = bestAsk ?? bestBid ?? (MIN_PRICE + MAX_PRICE) / 2;
+    const price = bestAsk ?? bestBid ?? Math.round((minPrice + maxPrice) / 2);
     const box = scroller.current;
     const row = box?.querySelector<HTMLElement>(`[data-price="${price}"]`);
     if (!box || !row) return;
     const top = row.offsetTop - box.scrollTop;
-    const visible = top > row.offsetHeight && top < box.clientHeight - row.offsetHeight;
+    // Well inside, because the other side of the market is a few rows away.
+    const margin = 4 * row.offsetHeight;
+    const visible = top > margin && top < box.clientHeight - margin;
     if (!onlyIfHidden || !visible) box.scrollTop = row.offsetTop - box.clientHeight / 2;
   };
   // Start in the middle. Without bots there may be no quotes to centre on.
@@ -66,7 +76,7 @@ export function Ladder() {
     if (here.length === 0) return null;
     const left = here.reduce((sum, o) => sum + o.size - o.filled, 0);
     return (
-      <button className="mine" title="Cancel" aria-label={`Cancel my ${side} at ${price}`}
+      <button className="mine" title="Cancel" aria-label={`Cancel my ${side} at ${showPrice(price, contract)}`}
         onClick={() => cancel(here)}>
         {left} ✕
       </button>
@@ -75,7 +85,7 @@ export function Ladder() {
 
   return (
     <section className="ladder">
-      <OrderTicket size={sizeText} price={priceText}
+      <OrderTicket contract={contract} size={sizeText} price={priceText}
         onSize={setSizeText} onPrice={setPriceText} place={place} />
       <div className="tools">
         <button onClick={() => centre()} disabled={!hasMarket}>Centre</button>
@@ -87,16 +97,16 @@ export function Ladder() {
             <tr><th>Mine</th><th>Buy</th><th>Price</th><th>Sell</th><th>Mine</th></tr>
           </thead>
           <tbody>
-            {PRICES.map(price => (
+            {prices.map(price => (
               <tr key={price} data-price={price}>
                 <td>{mine('bid', price)}</td>
                 <td className={`bid ${price === bestBid ? 'best' : ''}`}>
-                  <button disabled={!canTrade || size === null} aria-label={`Click to buy ${size} at ${price}`}
+                  <button disabled={!canTrade || size === null} aria-label={`Click to buy ${size} at ${showPrice(price, contract)}`}
                     onClick={() => place('bid', price)}>{bids[price]}</button>
                 </td>
-                <td className="price">{price}</td>
+                <td className="price">{showPrice(price, contract)}</td>
                 <td className={`ask ${price === bestAsk ? 'best' : ''}`}>
-                  <button disabled={!canTrade || size === null} aria-label={`Click to sell ${size} at ${price}`}
+                  <button disabled={!canTrade || size === null} aria-label={`Click to sell ${size} at ${showPrice(price, contract)}`}
                     onClick={() => place('ask', price)}>{asks[price]}</button>
                 </td>
                 <td>{mine('ask', price)}</td>

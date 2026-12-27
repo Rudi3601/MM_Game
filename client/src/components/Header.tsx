@@ -13,6 +13,7 @@ export function Header() {
   const connected = useStore(s => s.connected);
   const replaced = useStore(s => s.replaced);
   const phase = useStore(s => s.game?.phase);
+  const target = useStore(s => s.game?.contract.name);
   const seconds = useStore(s => s.game?.timerSeconds);
   const notice = useStore(s => s.notice);
   const running = useRunning();
@@ -36,6 +37,7 @@ export function Header() {
   return (
     <header>
       <h1>Click Trading</h1>
+      <b>{target}</b>
       <span className="phase">{watching ? 'Watching. You play from the next game' : LABELS[phase]}</span>
       {running && <span className={`timer ${seconds! <= 5 ? 'urgent' : ''}`}>{seconds}s</span>}
       <span className="notice" role="status">{notice}</span>

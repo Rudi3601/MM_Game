@@ -9,11 +9,17 @@
 //   cards, the player's position, or the book's internals.
 // =============================================================================
 
-import { DepthLevel, MsgPlaceOrder, Order, Side } from '@click-trading/shared';
+import { Contract, DepthLevel, MsgPlaceOrder, Order, Side } from '@click-trading/shared';
 
-/** A bot's window onto the market, supplied by GameSession. */
-export interface MarketAccess {
-  /** Expected final sum, given the revealed cards. */
+/** The lowest and highest price allowed. */
+export type PriceLimits = Pick<Contract, 'minPrice' | 'maxPrice'>;
+
+/**
+ * A bot's window onto the market, supplied by GameSession. The EV and all prices
+ * are in price steps, so a bot doesn't need to know what is being traded.
+ */
+export interface MarketAccess extends PriceLimits {
+  /** Expected result, given the revealed cards. */
   readonly currentEV: number;
   /** Best price on one side and the size there, or null if that side is empty. */
   getBestLevel(side: Side): DepthLevel | null;

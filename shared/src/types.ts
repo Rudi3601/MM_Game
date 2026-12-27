@@ -111,6 +111,8 @@ export interface Order {
    * In the card game context: if you think the sum of 5 cards is ~34,
    * you might place a bid at 32 and an ask at 36. Your limit prices
    * define the spread you're willing to provide.
+   *
+   * Every price in the system is a whole number of steps. See Contract.
    */
   price: number | null;
 
@@ -341,14 +343,17 @@ export interface MsgTradeExecuted {
 export interface MsgGameStateUpdate {
   type: 'GameStateUpdate';
   phase: GamePhase;
+  contract: Contract;
   revealedCards: Card[];
   hiddenCount: number;
+  /** The target worked out from the cards shown so far. Null before the first. */
+  soFar: number | null;
   timerSeconds: number;
-  /** The final sum. Null until settlement. */
-  trueSum: number | null;
+  /** What a unit turned out to be worth. Null until settlement. */
+  trueValue: number | null;
   /**
    * The EV during each trading window: index 0 = no cards shown, and so on.
-   * Null until settlement.
+   * Fewer than five if the result was certain early. Null until settlement.
    */
   evHistory: number[] | null;
 }
@@ -363,7 +368,7 @@ export interface MsgPositionUpdate {
   realizedPnL: number;           // locked-in profit from closed trades
   /**
    * Mark-to-market on the open position, using the current mid (or the true
-   * sum at settlement). Null when there is a position but no mid: valuing it at
+   * value at settlement). Null when there is a position but no mid: valuing it at
    * the EV instead would let the player work the EV out from their PnL.
    */
   unrealizedPnL: number | null;
@@ -534,6 +539,28 @@ export type ClientMessage =
  */
 export type GamePhase = 'waiting' | 'trading' | 'revealing' | 'settlement';
 
+/** What the five cards are turned into: the number a unit settles at. */
+export type TargetId = 'sum' | 'max' | 'range' | 'red_minus_black' | 'product';
+
+/**
+ * What is being traded this game, and how it is priced (Decision 26).
+ *
+ * Prices are sent as whole numbers of steps: a price of 45 with a step of 0.25
+ * means 11.25. One step is worth 1 point of PnL per unit, whatever the target.
+ * Card results and EVs (soFar, trueValue, evHistory) are plain values instead.
+ *
+ * Exchanges publish the same facts about each contract they list, such as its
+ * tick size and daily price limits, so that no trading screen has to guess.
+ */
+export interface Contract {
+  id: TargetId;
+  name: string;
+  rule: string;     // one line, for the player
+  step: number;     // the smallest price move, as a card value
+  minPrice: number; // lowest and highest price allowed, in steps
+  maxPrice: number;
+}
+
 /**
  * A single playing card.
  *
@@ -542,7 +569,7 @@ export type GamePhase = 'waiting' | 'trading' | 'revealing' | 'settlement';
  *   This gives an average card value of 91/13 = 7.
  *   Expected sum of 5 cards = 5 × 7 = 35.
  *
- *   This is the pre-game fair value. A rational market maker quotes
+ *   This is the pre-game fair value of the sum. A rational market maker quotes
  *   around this value before any information is revealed.
  *   After each reveal, the fair value updates — this is Bayesian updating.
  */
@@ -558,9 +585,11 @@ export interface Card {
  */
 export interface GameState {
   phase: GamePhase;
+  contract: Contract;
   revealedCards: Card[];
-  hiddenCount: number;    // how many cards remain face-down
-  currentEV: number;      // expected value of the final sum given what's been revealed
-  timerSeconds: number;   // seconds remaining in current phase
-  trueSum: number | null; // null until settlement — never revealed early
+  hiddenCount: number;      // how many cards remain face-down
+  soFar: number | null;     // the target worked out from the revealed cards
+  currentEV: number;        // expected result given what's been revealed
+  timerSeconds: number;     // seconds remaining in current phase
+  trueValue: number | null; // null until settlement — never revealed early
 }
