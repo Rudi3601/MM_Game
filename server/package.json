@@ -15,7 +15,8 @@
     "demo:chunk11": "ts-node -r tsconfig-paths/register src/demo_chunk11.ts",
     "demo:chunk12": "ts-node -r tsconfig-paths/register src/demo_chunk12.ts",
     "demo:chunk13": "ts-node -r tsconfig-paths/register src/demo_chunk13.ts",
-    "demo:chunk14": "ts-node -r tsconfig-paths/register src/demo_chunk14.ts"
+    "demo:chunk14": "ts-node -r tsconfig-paths/register src/demo_chunk14.ts",
+    "demo:chunk15": "ts-node -r tsconfig-paths/register src/demo_chunk15.ts"
   },
   "dependencies": {
     "@click-trading/shared": "*",

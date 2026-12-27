@@ -8,7 +8,7 @@ const NAME_KEY = 'name';
 const MAX_NAME = 20; // the server's limit
 
 /** The first screen: play alone, open a room, or join a friend's. */
-export function Lobby() {
+export function Lobby({ onProfile }: { onProfile: () => void }) {
   const notice = useStore(s => s.notice);
   // What they typed, now or last time. Until then, suggest their first name.
   const [typed, setTyped] = useState(() => localStorage.getItem(NAME_KEY));
@@ -40,7 +40,7 @@ export function Lobby() {
 
   return (
     <section className="lobby">
-      <Account />
+      <Account onProfile={onProfile} />
       <label>Your name
         <input maxLength={MAX_NAME} autoComplete="nickname" autoFocus value={name}
           onChange={e => setTyped(e.target.value)} />

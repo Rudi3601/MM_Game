@@ -2,7 +2,7 @@ import { signIn, signOut, useAccount } from '../auth';
 import { roomInAddress } from '../connection';
 
 /** Who is signed in, or the button to do it. */
-export function Account() {
+export function Account({ onProfile }: { onProfile: () => void }) {
   const { available, signedIn, name, problem } = useAccount();
   if (!available) return null;
 
@@ -10,7 +10,10 @@ export function Account() {
     return (
       <div className="account">
         <span>Signed in{name && <> as <b>{name}</b></>}</span>
-        <button onClick={signOut}>Sign out</button>
+        <div className="tools">
+          <button onClick={onProfile}>Your record</button>
+          <button onClick={signOut}>Sign out</button>
+        </div>
       </div>
     );
   }

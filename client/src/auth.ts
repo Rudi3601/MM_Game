@@ -18,7 +18,7 @@ const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 // PKCE: Google's answer comes back as a one-time code that only this browser can
 // exchange, so no token ever appears in the address bar or browser history.
-const supabase = url && key ? createClient(url, key, { auth: { flowType: 'pkce' } }) : null;
+export const supabase = url && key ? createClient(url, key, { auth: { flowType: 'pkce' } }) : null;
 
 const RETURN_KEY = 'returnToRoom';
 const RENEW_TIMEOUT_MS = 5000;

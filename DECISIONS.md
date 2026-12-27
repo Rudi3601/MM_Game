@@ -490,3 +490,25 @@ OrderBook
 - **Edge is private.** Each player is sent only their own. The final PnL is still shown to the whole room.
 - **Prices must be from 6 to 64,** the possible sums. The ticket already required this, but the server didn't. One trade at an absurd price could have stopped a whole room's game from being saved.
 - **If the database is down,** the server tries three times over about 12 seconds, then tells the player. A game is also lost if the server restarts before it is saved.
+
+---
+
+## Decision 25 — Who Can See a Player's Record
+
+**Question:** Who can open a player's profile?
+
+| | Option A: Only you | Option B: You and people you've played with | Option C: Public leaderboard |
+|---|---|---|---|
+| **Pros** | Simplest and most private | Friendly rivalry | Attracts players |
+| **Cons** | No competition | Needs rules for who counts as a friend | Needs cheating protection: a guest in a second tab can sell to you cheaply |
+
+**Decision: Option A (Only you), to be extended after the first deployment**
+**Reason:** Opening a record up later is easy. Taking it back is not.
+
+**Supporting choices (Chunk 15):**
+- **The database decides whose record to send.** The page calls one function, `my_profile()`, which reads the account from the sign-in and takes no other input. The tables themselves stay closed to browsers.
+- **Opponents:** bots are listed by name, and everyone else is added up as "Other people". Trades are anonymous during a game, and a typed name isn't an identity.
+- **Totals cover every game;** the chart and the list show the last 200.
+- **The chart** shows running edge and PnL. Edge is the line to watch: it grows steadily with good prices, while luck makes PnL swing around it.
+- **Edge per unit traded** is shown because total edge also grows just by trading more.
+- **No stored display name yet.** Nobody else can see the record, so it would have no use.

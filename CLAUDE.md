@@ -39,6 +39,7 @@ A browser-based click trading platform where the user practices market making ag
 - Late arrivals: Watch, then play from the next game
 - Accounts: Google sign-in through Supabase, optional; guests can play. Settings go in `.env` (see `.env.example`)
 - Records: Results and every trade, for games a player was signed in for when they started. Written only by the server; schema in `server/db/`
+- Profiles: Private; each player sees only their own record. Extend after the first deployment
 - Trades: Anonymous to players; each is told only their own side
 - Disconnects: Resting orders are cancelled, the position stays
 
@@ -77,13 +78,15 @@ Chunks completed will be listed here as we go.
 - [x] Chunk 12: Rooms with invite codes, lobby, host controls, watching and reconnecting (`server/src/server/Room.ts`, `RoomManager.ts`)
 - [x] Chunk 13: Google sign-in (`server/src/server/auth.ts`, `client/src/auth.ts`). Tested against a stand-in; needs a real Supabase project to use
 - [x] Chunk 14: Edge versus luck (`server/src/engine/attribution.ts`), and saving finished games (`server/src/server/records.ts`, `server/db/001_games.sql`). Tested on a local Postgres, not on Supabase itself
+- [x] Chunk 15: Private profile page with an edge and PnL chart (`client/src/components/Profile.tsx`, `EdgeChart.tsx`, `server/db/002_profile.sql`)
 
 ## Roadmap: Public Multiplayer Version
 Goal: Google sign-in, single player or friend rooms (max 100), saved records and profiles. Play money only.
 - [x] Rooms: invite codes, lobby, host controls (including bots on/off), reconnecting
 - [x] Google sign-in
 - [x] Saved records (Postgres)
-- [ ] Profile page
+- [x] Profile page (private)
 - [ ] Message batching and a load test for large rooms
 - [ ] Public launch: hosting, limits, legal pages
+- [ ] Records others can see (friends or a leaderboard), with cheating protection
 - [ ] Payments, once people come back to play

@@ -6,7 +6,7 @@
 // Run with:  cd server && npm run demo:chunk14
 //
 // The database here is a real Postgres that runs inside this process (PGlite),
-// set up with the same 001_games.sql you run in Supabase. It needs no account
+// set up with the same files in server/db that you run in Supabase. It needs no account
 // and disappears afterwards. It can't check your real Supabase settings.
 //
 // SCENARIOS TESTED (all asserted):
@@ -18,23 +18,17 @@
 // =============================================================================
 
 import { strict as assert } from 'assert';
-import { readFileSync } from 'fs';
 import { createServer } from 'http';
 import { AddressInfo } from 'net';
-import { resolve } from 'path';
 import { PGlite } from '@electric-sql/pglite';
 import { Card, MsgGameResult, ServerMessage, Side } from '@click-trading/shared';
-import { createBots } from './bots/roster';
 import { attributePnL } from './engine/attribution';
 import { CardGame } from './game/CardGame';
 import { createDeck } from './game/deck';
-import { GameSession } from './server/GameSession';
-import { buildRecord, GameRecord, SaveGame, supabaseSaver } from './server/records';
+import { GameRecord, SaveGame, supabaseSaver } from './server/records';
 import { Room } from './server/Room';
 import { EMPTY_ROOM_SECONDS, RoomManager } from './server/RoomManager';
-
-const ASHA = '11111111-1111-4111-8111-111111111111';
-const BEN = '22222222-2222-4222-8222-222222222222';
+import { as, ASHA, BEN, botGame, openDatabase, saveAs } from './TestDatabase';
 
 function section(title: string): void {
   console.log(`\n${'─'.repeat(60)}\n ${title}\n${'─'.repeat(60)}`);
@@ -72,26 +66,6 @@ function playOut(room: Room): void {
   while (room.inProgress) room.tick();
 }
 const settled = () => new Promise(r => setTimeout(r, 5)); // let background saves finish
-
-/** A game against the bots, by a player who buys 1 at market in each window. */
-function botGame({ quick }: { quick: boolean }): GameRecord {
-  const session = new GameSession(undefined, createBots());
-  session.addPlayer('player_1', () => {});
-  session.startGame();
-  while (session.inProgress) {
-    session.placeOrder('player_1', { side: 'bid', orderType: 'market', price: null, size: 1 });
-    // Trading, then the reveal: skip both, or let all 33 seconds run.
-    for (let i = 0; i < (quick ? 2 : 33); i++) {
-      if (quick) session.fastForward();
-      else session.tick();
-    }
-  }
-  const record = buildRecord(session.getSettledGame()!,
-    [{ trader: 'player_1', userId: ASHA, name: 'Asha' }], true, new Date());
-  // Reconcile with the live PnL, which was worked out another way (average cost).
-  for (const t of record.traders) assertClose(t.pnl, session.getFinalPnL(t.trader)!);
-  return record;
-}
 
 function testAttribution(): void {
   section('SCENARIO 1 — A good trade that loses money');
@@ -214,29 +188,6 @@ async function testRooms(): Promise<void> {
   assert.equal(lee.result!.record, 'off');
 }
 
-/** An empty database with the parts of Supabase that our SQL relies on. */
-async function openDatabase(): Promise<PGlite> {
-  const db = new PGlite();
-  await db.exec(`
-    create role anon; create role authenticated; create role service_role;
-    create schema auth;
-    create table auth.users (id uuid primary key);
-    insert into auth.users values ('${ASHA}'), ('${BEN}');
-    -- Older Supabase projects give browsers access to everything new by default.
-    alter default privileges in schema public grant all on tables to anon, authenticated;
-    alter default privileges in schema public grant execute on functions to anon, authenticated;
-  `);
-  await db.exec(readFileSync(resolve(__dirname, '../db/001_games.sql'), 'utf8'));
-  return db;
-}
-
-/** Run something as one of Supabase's roles. */
-async function as<T>(db: PGlite, role: string, action: () => Promise<T>): Promise<T> {
-  await db.exec(`set role ${role}`);
-  try { return await action(); } finally { await db.exec('reset role'); }
-}
-const saveAs = (db: PGlite, role: string, game: GameRecord) =>
-  as(db, role, () => db.query('select public.save_game($1::jsonb)', [JSON.stringify(game)]));
 const count = async (db: PGlite, table: string) =>
   (await db.query<{ n: number }>(`select count(*)::int as n from public.${table}`)).rows[0].n;
 
