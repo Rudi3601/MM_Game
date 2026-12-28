@@ -2,12 +2,13 @@
 // set up like Supabase, and some games to put in it.
 
 import { strict as assert } from 'assert';
+import { randomUUID } from 'crypto';
 import { readdirSync, readFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { PGlite } from '@electric-sql/pglite';
 import { createBots } from './bots/roster';
 import { CardGame } from './game/CardGame';
-import { Target } from './game/targets';
+import { Target, TARGETS } from './game/targets';
 import { GameSession } from './server/GameSession';
 import { buildRecord, GameRecord } from './server/records';
 
@@ -45,9 +46,35 @@ export async function as<T>(db: PGlite, role: string, action: () => Promise<T>):
 export const saveAs = (db: PGlite, role: string, game: GameRecord) =>
   as(db, role, () => db.query('select public.save_game($1::jsonb)', [JSON.stringify(game)]));
 
+/** What a signed-in browser gets when it asks for its own record. */
+export interface Score { pnl: number; edge: number; units: number }
+export interface Profile extends Score {
+  rounds: number;
+  targets: (Score & { target: string; rounds: number })[];
+  opponents: (Score & { name: string | null })[];
+  history: Pick<Score, 'pnl' | 'edge'>[];
+  sessions: {
+    full: number; unfinished: number; inProfit: number; pnl: number; edge: number;
+    history: (Score & { id: string; settledAt: string; solo: boolean })[];
+  };
+}
+export async function profileOf(db: PGlite, userId: string): Promise<Profile> {
+  await db.query(`select set_config('request.jwt.claims', $1, false)`, [JSON.stringify({ sub: userId })]);
+  const { rows } = await as(db, 'authenticated',
+    () => db.query<{ p: Profile }>('select public.my_profile() as p'));
+  return rows[0].p;
+}
+
+/** A whole session against the bots: one game per target. */
+export function botSession(): GameRecord[] {
+  const sessionId = randomUUID();
+  return Object.values(TARGETS).map((target, i) =>
+    ({ ...botGame({ quick: false, target }), sessionId, round: i + 1 }));
+}
+
 /**
  * A game against the bots, by a player who buys 1 at market in each window.
- * Trades the sum unless told otherwise.
+ * Trades the sum unless told otherwise. The only round they play of its session.
  */
 export function botGame({ quick, target }: { quick: boolean; target?: Target }): GameRecord {
   const session = new GameSession(() => new CardGame(undefined, target), createBots());
@@ -62,7 +89,8 @@ export function botGame({ quick, target }: { quick: boolean; target?: Target }):
     }
   }
   const record = buildRecord(session.getSettledGame()!,
-    [{ trader: 'player_1', userId: ASHA, name: 'Asha' }], true, new Date());
+    [{ trader: 'player_1', userId: ASHA, name: 'Asha' }],
+    { sessionId: randomUUID(), round: 1, rounds: 5, solo: true, startedAt: new Date() });
   // Reconcile with the live PnL, which was worked out another way (average cost).
   for (const t of record.traders) assert.ok(Math.abs(t.pnl - session.getFinalPnL(t.trader)!) < 1e-6);
   return record;

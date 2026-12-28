@@ -35,13 +35,21 @@ export interface TradeRecord extends Fill {
   tradedAt: string;
 }
 
+/** Which round this was, and of which session. */
+export interface RoundInfo {
+  sessionId: string; // shared by the rounds of one session
+  round: number;     // 1, 2, 3...
+  rounds: number;    // how many the whole session has
+  solo: boolean;
+  startedAt: Date;
+}
+
 /**
  * The field names are read by save_game() in 001_games.sql. The true value, the
  * EVs and the trade prices are in price steps.
  */
-export interface GameRecord {
+export interface GameRecord extends Omit<RoundInfo, 'startedAt'> {
   id: string;
-  solo: boolean;
   startedAt: string;
   settledAt: string;
   target: TargetId;
@@ -59,8 +67,7 @@ export type SaveGame = (record: GameRecord) => Promise<void>;
 export function buildRecord(
   game: SettledGame,
   players: Pick<TraderRecord, 'trader' | 'userId' | 'name'>[],
-  solo: boolean,
-  startedAt: Date,
+  info: RoundInfo,
 ): GameRecord {
   const { contract, cards, trueValue, evs } = game;
   const trades = game.trades.map((t, i): TradeRecord => ({
@@ -82,8 +89,8 @@ export function buildRecord(
 
   return {
     id: randomUUID(),
-    solo,
-    startedAt: startedAt.toISOString(),
+    ...info,
+    startedAt: info.startedAt.toISOString(),
     settledAt: new Date().toISOString(),
     target: contract.id,
     step: contract.step,

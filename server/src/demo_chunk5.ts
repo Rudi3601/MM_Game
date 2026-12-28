@@ -45,7 +45,8 @@ function describe(m: ServerMessage): string {
     case 'Rejected':          return m.reason;
     case 'RoomJoined':        return `${m.name} in room ${m.code}`;
     case 'RoomState':         return `${m.players.length} players`;
-    case 'GameResult':        return `PnL ${m.pnl}, edge ${m.edge.toFixed(2)}, ${m.record}`;
+    case 'SessionUpdate':     return `round ${m.round} of ${m.rounds}`;
+    case 'MyResults':         return `${m.results.length} rounds`;
     case 'Replaced':          return 'opened elsewhere';
   }
 }
@@ -163,7 +164,7 @@ function testSession(): void {
 
 async function testSocket(): Promise<void> {
   section('SCENARIO 5 — Over a real WebSocket');
-  const server = startServer(0, undefined, null, () => new CardGame()); // trading the sum
+  const server = startServer(0, undefined, null, () => [new CardGame()]); // trading the sum
   await new Promise(resolve => server.once('listening', resolve));
   const socket = new WebSocket(`ws://127.0.0.1:${(server.address() as AddressInfo).port}`);
 

@@ -17,8 +17,8 @@
 
 import { create } from 'zustand';
 import type {
-  DepthLevel, MsgGameResult, MsgGameStateUpdate, MsgPositionUpdate, MsgRoomState,
-  MsgTradeExecuted, Order, ServerMessage,
+  DepthLevel, MsgGameStateUpdate, MsgPositionUpdate, MsgRoomState, MsgSessionUpdate,
+  MsgTradeExecuted, Order, RoundResult, ServerMessage,
 } from '@click-trading/shared';
 
 const TAPE_LENGTH = 50;
@@ -33,11 +33,12 @@ interface State {
   room: MsgRoomState | null;     // null in the lobby
   bids: BookSide;
   asks: BookSide;
-  game: MsgGameStateUpdate | null;
+  session: MsgSessionUpdate | null;
+  game: MsgGameStateUpdate | null; // the current round
   position: MsgPositionUpdate | null;
   orders: Record<string, Order>; // the player's resting orders, by id
   tape: MsgTradeExecuted[];      // newest first
-  result: MsgGameResult | null;  // null until settlement, and for watchers
+  results: RoundResult[];        // this session, one per round the player finished
   notice: string | null;         // last rejection
   /** The player's own EV guesses, by number of cards shown. Never sent. */
   estimates: Record<number, string>;
@@ -50,11 +51,12 @@ export const INITIAL: State = {
   room: null,
   bids: {},
   asks: {},
+  session: null,
   game: null,
   position: null,
   orders: {},
   tape: [],
-  result: null,
+  results: [],
   notice: null,
   estimates: {},
 };
@@ -64,11 +66,11 @@ export const useStore = create<State>()(() => INITIAL);
 /** The player's own entry in the room. */
 export const useMe = () => useStore(s => s.room?.players.find(p => p.name === s.myName));
 
-/** Is a game under way? */
+/** Is a round under way? */
 export const useRunning = () =>
   useStore(s => s.game?.phase === 'trading' || s.game?.phase === 'revealing');
 
-/** Trading is open, and the player is in this game rather than watching it. */
+/** Trading is open, and the player is in this round rather than watching it. */
 export function useCanTrade(): boolean {
   const open = useStore(s => s.game?.phase === 'trading');
   const playing = useMe()?.playing ?? false;
@@ -77,8 +79,10 @@ export function useCanTrade(): boolean {
 
 export function setConnected(connected: boolean): void {
   // The server resends everything on joining, so start from a clean slate. Only
-  // the EV guesses are kept, because the server never had them.
-  useStore.setState(({ replaced, estimates }) => ({ ...INITIAL, connected, replaced, estimates }));
+  // the EV guesses are kept, because the server never had them, and the session,
+  // to know which round they were for.
+  useStore.setState(({ replaced, estimates, session }) =>
+    ({ ...INITIAL, connected, replaced, estimates, session }));
 }
 
 export function setEstimate(cardsShown: number, value: string): void {
@@ -116,12 +120,17 @@ function reduce(state: State, msg: ServerMessage): Partial<State> {
       return { orders, notice: null };
     }
 
+    case 'SessionUpdate':
+      // A new round may have started while we were disconnected.
+      return msg.round === state.session?.round
+        ? { session: msg } : { session: msg, estimates: {} };
+
     case 'GameStateUpdate': {
-      // No earlier state means we just rejoined, not that a game just began.
-      const newGame = state.game !== null && state.game.phase !== 'trading'
+      // No earlier state means we just rejoined, not that a round just began.
+      const newRound = state.game !== null && state.game.phase !== 'trading'
         && msg.phase === 'trading' && msg.revealedCards.length === 0;
-      return newGame
-        ? { game: msg, tape: [], result: null, estimates: {}, notice: null }
+      return newRound
+        ? { game: msg, tape: [], estimates: {}, notice: null }
         : { game: msg };
     }
 
@@ -134,8 +143,8 @@ function reduce(state: State, msg: ServerMessage): Partial<State> {
     case 'RoomState':
       return { room: msg };
 
-    case 'GameResult':
-      return { result: msg };
+    case 'MyResults':
+      return { results: msg.results };
 
     case 'Replaced':
       return { replaced: true };

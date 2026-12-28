@@ -92,8 +92,8 @@ section { background: var(--panel); border-radius: 6px; padding: 14px; }
 .lobby .fields input { flex: 1; min-width: 0; }
 
 .room .bots { display: flex; align-items: center; gap: 8px; width: auto; margin: 10px 0; }
-.room ul { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; }
-.room li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.players { max-height: 180px; overflow-y: auto; }
+.sessions { max-height: 420px; overflow-y: auto; margin-top: 14px; }
 
 .rule { margin: 0 0 10px; }
 .cards { display: flex; gap: 8px; }
@@ -117,8 +117,9 @@ dd { margin: 0; }
 .result p:empty { display: none; }
 .results { width: 100%; border-collapse: collapse; }
 .results th { color: var(--muted); font-weight: normal; }
-.results th, .results td { text-align: right; padding: 3px 0; }
-.results th:first-child, .results td:first-child { text-align: left; }
+.results th, .results td { text-align: right; padding: 3px 0 3px 12px; }
+.results th:first-child, .results td:first-child { text-align: left; padding-left: 0; }
+.results tfoot td { border-top: 1px solid var(--line); font-weight: 600; }
 
 .tape ul { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
 .tape li { display: flex; justify-content: space-between; padding: 2px 0; }

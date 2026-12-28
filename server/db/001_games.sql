@@ -1,7 +1,8 @@
 -- =============================================================================
 -- server/db/001_games.sql
 --
--- Finished games: one row per game, one per trader in it, one per trade.
+-- Finished games: one row per game, one per trader in it, one per trade. A game
+-- is one round of a session, and is saved as soon as it settles.
 --
 -- Run it once, in the Supabase dashboard: SQL Editor > New query > paste > Run.
 -- Later changes go in new numbered files (002_...), so the order is always clear.
@@ -17,6 +18,9 @@ begin;
 
 create table public.games (
   id         uuid primary key,      -- chosen by the game server
+  session_id uuid not null,         -- shared by the rounds of one session
+  round      smallint not null,     -- 1, 2, 3...
+  rounds     smallint not null,     -- how many the whole session has
   solo       boolean not null,
   started_at timestamptz not null,
   settled_at timestamptz not null,
@@ -26,7 +30,8 @@ create table public.games (
   -- These two are in price steps, like every price in trades. Multiply by step
   -- to get card values. One step is worth 1 point of PnL per unit.
   true_value double precision not null, -- what a unit turned out to be worth
-  evs        jsonb not null         -- evs->0 is the EV with no cards showing, and so on
+  evs        jsonb not null,        -- evs->0 is the EV with no cards showing, and so on
+  unique (session_id, round)
 );
 
 create table public.game_traders (
@@ -74,9 +79,11 @@ create function public.save_game(game jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   insert into public.games
-    (id, solo, started_at, settled_at, target, step, cards, true_value, evs)
+    (id, session_id, round, rounds, solo, started_at, settled_at, target, step, cards,
+     true_value, evs)
   values (
-    (game->>'id')::uuid, (game->>'solo')::boolean,
+    (game->>'id')::uuid, (game->>'sessionId')::uuid,
+    (game->>'round')::smallint, (game->>'rounds')::smallint, (game->>'solo')::boolean,
     (game->>'startedAt')::timestamptz, (game->>'settledAt')::timestamptz,
     game->>'target', (game->>'step')::double precision,
     game->'cards', (game->>'trueValue')::double precision, game->'evs'

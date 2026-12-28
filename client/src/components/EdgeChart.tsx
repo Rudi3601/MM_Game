@@ -1,16 +1,16 @@
 import { KeyboardEvent, PointerEvent, useLayoutEffect, useRef, useState } from 'react';
 import { signed } from '../format';
-import type { SavedGame } from '../profile';
+import type { PlayerRecord } from '../profile';
 
 const HEIGHT = 220;
 const PAD = { top: 10, right: 46, bottom: 24, left: 52 };
 const LABEL_GAP = 16; // closer than this, the two end labels would overlap
 
-/** Running totals of edge and PnL, game by game. Edge is the line to watch. */
-export function EdgeChart({ games }: { games: SavedGame[] }) {
+/** Running totals of edge and PnL, round by round. Edge is the line to watch. */
+export function EdgeChart({ rounds }: { rounds: PlayerRecord['history'] }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  const [at, setAt] = useState<number | null>(null); // the game being pointed at
+  const [at, setAt] = useState<number | null>(null); // the round being pointed at
 
   useLayoutEffect(() => {
     const watcher = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
@@ -18,11 +18,11 @@ export function EdgeChart({ games }: { games: SavedGame[] }) {
     return () => watcher.disconnect();
   }, []);
 
-  // Start from zero, then add one game at a time, oldest first.
+  // Start from zero, then add one round at a time, oldest first.
   const points = [{ pnl: 0, edge: 0 }];
-  for (const g of [...games].reverse()) {
+  for (const r of [...rounds].reverse()) {
     const last = points[points.length - 1];
-    points.push({ pnl: last.pnl + g.pnl, edge: last.edge + g.edge });
+    points.push({ pnl: last.pnl + r.pnl, edge: last.edge + r.edge });
   }
   const last = points.length - 1;
   const ticks = niceTicks(points.flatMap(p => [p.pnl, p.edge]));
@@ -55,7 +55,7 @@ export function EdgeChart({ games }: { games: SavedGame[] }) {
         <span><i className="pnl" /> PnL (edge + luck)</span>
       </p>
       <svg width={width} height={HEIGHT} tabIndex={0} role="img"
-        aria-label={`Running totals over ${last} games: edge ${signed(points[last].edge)}, PnL ${signed(points[last].pnl)}. Use the arrow keys to read each game.`}
+        aria-label={`Running totals over ${last} rounds: edge ${signed(points[last].edge)}, PnL ${signed(points[last].pnl)}. Use the arrow keys to read each round.`}
         onPointerMove={point} onPointerDown={point} onPointerLeave={() => setAt(null)}
         onKeyDown={step} onFocus={() => setAt(i => i ?? last)} onBlur={() => setAt(null)}>
         {ticks.map(t => (
@@ -65,7 +65,7 @@ export function EdgeChart({ games }: { games: SavedGame[] }) {
           </g>
         ))}
         <text x={PAD.left} y={HEIGHT - 6}>Start</text>
-        <text x={right} y={HEIGHT - 6} textAnchor="end">Game {last}</text>
+        <text x={right} y={HEIGHT - 6} textAnchor="end">Round {last}</text>
         {at !== null && <line className="cross" x1={x(at)} x2={x(at)} y1={PAD.top} y2={HEIGHT - PAD.bottom} />}
         {(['pnl', 'edge'] as const).map(key => (
           <g key={key} className={key}>
@@ -80,7 +80,7 @@ export function EdgeChart({ games }: { games: SavedGame[] }) {
       {at !== null && (
         <div className="tip" role="status"
           style={x(at) < width / 2 ? { left: x(at) + 12 } : { right: width - x(at) + 12 }}>
-          <small>{at === 0 ? 'Start' : `After game ${at}`}</small>
+          <small>{at === 0 ? 'Start' : `After round ${at}`}</small>
           <div><i className="edge" /><b>{signed(points[at].edge)}</b> edge</div>
           <div><i className="pnl" /><b>{signed(points[at].pnl)}</b> PnL</div>
         </div>

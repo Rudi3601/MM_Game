@@ -12,6 +12,7 @@ const LABELS: Record<GamePhase, string> = {
 export function Header() {
   const connected = useStore(s => s.connected);
   const replaced = useStore(s => s.replaced);
+  const session = useStore(s => s.session);
   const phase = useStore(s => s.game?.phase);
   const target = useStore(s => s.game?.contract.name);
   const seconds = useStore(s => s.game?.timerSeconds);
@@ -19,7 +20,7 @@ export function Header() {
   const running = useRunning();
   const me = useMe();
 
-  if (!connected || !me || !phase) {
+  if (!connected || !me || !phase || !session) {
     return (
       <header>
         <h1>Click Trading</h1>
@@ -33,21 +34,30 @@ export function Header() {
     );
   }
 
-  const watching = running && !me.playing;
+  const { round, rounds, next } = session;
+  const lastRound = round === rounds;
+  const status =
+    running && !me.playing ? `Watching. You play from the next ${lastRound ? 'session' : 'round'}`
+    : next ? `Settled. Next: ${next.contract.name}, in`
+    : phase === 'settlement' && lastRound ? 'Session over'
+    : LABELS[phase];
+  // Between sessions there is no clock: the next one starts when the host says so.
+  const idle = phase === 'waiting' || (phase === 'settlement' && lastRound);
+  const timer = running ? seconds : next?.startsIn;
   return (
     <header>
       <h1>Click Trading</h1>
-      <b>{target}</b>
-      <span className="phase">{watching ? 'Watching. You play from the next game' : LABELS[phase]}</span>
-      {running && <span className={`timer ${seconds! <= 5 ? 'urgent' : ''}`}>{seconds}s</span>}
+      <b>Round {round} of {rounds}: {target}</b>
+      <span className="phase">{status}</span>
+      {timer !== undefined && <span className={`timer ${timer <= 5 ? 'urgent' : ''}`}>{timer}s</span>}
       <span className="notice" role="status">{notice}</span>
-      {!me.isHost
-        ? !running && <span className="phase">Waiting for the host</span>
-        : running
-          ? <button onClick={() => send({ type: 'FastForward' })}>Skip ahead</button>
-          : <button className="primary" onClick={() => send({ type: 'StartGame' })}>
-              {phase === 'waiting' ? 'Start game' : 'New game'}
-            </button>}
+      {idle && !me.isHost && <span className="phase">Waiting for the host</span>}
+      {idle && me.isHost && (
+        <button className="primary" onClick={() => send({ type: 'StartGame' })}>
+          {phase === 'waiting' ? 'Start session' : 'New session'}
+        </button>
+      )}
+      {running && me.isHost && <button onClick={() => send({ type: 'FastForward' })}>Skip ahead</button>}
       <button onClick={leaveRoom}>Leave</button>
     </header>
   );

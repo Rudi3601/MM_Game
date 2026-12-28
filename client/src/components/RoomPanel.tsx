@@ -4,10 +4,10 @@ import { send } from '../connection';
 import { pnlClass, signed } from '../format';
 import { useMe, useRunning, useStore } from '../store';
 
-/** Who is here, how to invite more, and the results once a game settles. */
+/** Who is here, how to invite more, and the score. */
 export function RoomPanel() {
   const room = useStore(s => s.room);
-  const settled = useStore(s => s.game?.phase === 'settlement');
+  const session = useStore(s => s.session);
   const running = useRunning();
   const me = useMe();
   const [copied, setCopied] = useState(false);
@@ -19,15 +19,19 @@ export function RoomPanel() {
     setCopied(true);
   };
 
-  // Best result first once settled; otherwise the order people joined.
-  const players = settled
-    ? [...room.players].sort((a, b) => (b.finalPnL ?? -Infinity) - (a.finalPnL ?? -Infinity))
-    : room.players;
+  // Best score first, then those without one yet, in the order they joined.
+  const score = (p: RoomPlayer) => p.sessionPnL ?? -Infinity;
+  const players = [...room.players].sort((a, b) => score(a) === score(b) ? 0 : score(b) - score(a));
+  const scored = players.some(p => p.sessionPnL !== null);
+  const finished = session ? session.round - (running ? 1 : 0) : 0;
 
-  const status = (p: RoomPlayer) =>
-    !p.connected ? 'offline'
-    : running && !p.playing ? 'watching'
-    : '';
+  const notes = (p: RoomPlayer) => [
+    p === me && 'you',
+    p.isHost && 'host',
+    !p.connected ? 'offline' : running && !p.playing && 'watching',
+    // A total over fewer rounds isn't a like-for-like comparison, so say so.
+    scored && p.roundsPlayed < finished && `played ${p.roundsPlayed} of ${finished}`,
+  ].filter(Boolean).join(', ');
 
   return (
     <section className="room">
@@ -41,16 +45,22 @@ export function RoomPanel() {
           onChange={e => send({ type: 'SetBots', enabled: e.target.checked })} />
         Bots trade in this room
       </label>
-      <ul>
-        {players.map(p => (
-          <li key={p.name}>
-            <span>{p.name} <small>{[p === me && 'you', p.isHost && 'host'].filter(Boolean).join(', ')}</small></span>
-            {p.finalPnL !== null
-              ? <span className={pnlClass(p.finalPnL)}>{signed(p.finalPnL)}</span>
-              : <span className="hint">{status(p)}</span>}
-          </li>
-        ))}
-      </ul>
+      <div className="players">
+        <table className="results">
+          <thead>
+            <tr><th>Player</th>{scored && !running && <th>This round</th>}{scored && <th>Session PnL</th>}</tr>
+          </thead>
+          <tbody>
+            {players.map(p => (
+              <tr key={p.name}>
+                <td>{p.name}<small>{notes(p)}</small></td>
+                {scored && !running && <td className={pnlClass(p.finalPnL)}>{signed(p.finalPnL)}</td>}
+                {scored && <td className={pnlClass(p.sessionPnL)}>{signed(p.sessionPnL)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

@@ -1,7 +1,7 @@
 // =============================================================================
 // server/src/game/targets.ts
 //
-// What a game can be about (Decision 26). Each target turns the five cards into
+// What a round can be about (Decision 26). Each target turns the five cards into
 // one number, which is what a unit settles at.
 //
 // WHY EACH HAS ITS OWN PRICE STEP:
@@ -112,8 +112,3 @@ export const TARGETS: Record<TargetId, Target> = {
     ev: (shown, unseen, hidden) => expectedProduct(values(shown), values(unseen), hidden),
   }),
 };
-
-export function randomTarget(): Target {
-  const all = Object.values(TARGETS);
-  return all[Math.floor(Math.random() * all.length)];
-}

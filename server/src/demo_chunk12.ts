@@ -26,7 +26,8 @@ import { EMPTY_ROOM_SECONDS, RoomManager } from './server/RoomManager';
 
 type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
 
-const dealSum = () => new CardGame(); // a random deck, always trading the sum
+// One round per session, with a random deck, always trading the sum.
+const dealSum = () => [new CardGame()];
 
 function section(title: string): void {
   console.log(`\n${'─'.repeat(60)}\n ${title}\n${'─'.repeat(60)}`);
@@ -98,10 +99,10 @@ function testRooms(): void {
   const cara = new Tab(room, 'Cara');
   assert.equal(cara.player('Cara').playing, false);
   assert.deepEqual(cara.last('OrderBookSnapshot').bids, [{ price: 34, totalSize: 6, orderCount: 1 }]);
-  refused(() => cara.market('ask', 1), 'You are watching. You can trade from the next game');
+  refused(() => cara.market('ask', 1), 'You are watching. You can trade from the next round');
   refused(() => ben.send({ type: 'FastForward' }), 'Only the host can do that');
-  refused(() => asha.send({ type: 'SetBots', enabled: true }), 'Bots can only be changed between games');
-  refused(() => asha.send({ type: 'StartGame' }), 'A game is already in progress');
+  refused(() => asha.send({ type: 'SetBots', enabled: true }), 'Bots can only be changed between rounds');
+  refused(() => asha.send({ type: 'StartGame' }), 'A round is already in progress');
 
   section('SCENARIO 3 — Ben loses his connection');
   ben.drop();

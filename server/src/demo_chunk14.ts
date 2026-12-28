@@ -21,7 +21,7 @@ import { strict as assert } from 'assert';
 import { createServer } from 'http';
 import { AddressInfo } from 'net';
 import { PGlite } from '@electric-sql/pglite';
-import { Card, MsgGameResult, ServerMessage, Side } from '@click-trading/shared';
+import { Card, RoundResult, ServerMessage, Side } from '@click-trading/shared';
 import { attributePnL } from './engine/attribution';
 import { CardGame } from './game/CardGame';
 import { createDeck } from './game/deck';
@@ -40,7 +40,8 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const signed = (x: number) => (x > 0 ? '+' : '') + x.toFixed(2);
 
 const pick = (rank: Card['rank']) => createDeck().find(c => c.rank === rank)!;
-const deal = () => new CardGame([pick('K'), pick('3'), pick('7'), pick('A'), pick('8')]); // 32
+/** One round per session, always worth 32. */
+const deal = () => [new CardGame([pick('K'), pick('3'), pick('7'), pick('A'), pick('8')])];
 
 /** One browser tab, without the network. */
 class Tab {
@@ -52,8 +53,9 @@ class Tab {
   constructor(readonly room: Room, name: string, userId: string | null = null, seatToken: string | null = null) {
     this.member = room.join(name, { seatToken, userId }, this.connection);
   }
-  get result() {
-    return this.received.filter(m => m.type === 'GameResult').pop() as MsgGameResult | undefined;
+  /** The latest round's result, as last sent. */
+  get result(): RoundResult | undefined {
+    return this.received.filter(m => m.type === 'MyResults').pop()?.results.at(-1);
   }
   start = () => this.room.handle(this.member, { type: 'StartGame' });
   trade = (side: Side, orderType: 'limit' | 'market', price: number | null, size: number) =>
@@ -61,9 +63,9 @@ class Tab {
   leave = () => this.room.disconnect(this.member, this.connection);
 }
 
-/** Let the clock run until the game settles. */
+/** Let the clock run until the round settles. */
 function playOut(room: Room): void {
-  while (room.inProgress) room.tick();
+  while (room.roundInProgress) room.tick();
 }
 const settled = () => new Promise(r => setTimeout(r, 5)); // let background saves finish
 
@@ -139,8 +141,8 @@ async function testRooms(): Promise<void> {
   assert.equal(watcher.result, undefined);
 
   const back = new Tab(room, 'Asha', ASHA); // returns after the end
-  assert.deepEqual(back.result, { type: 'GameResult', pnl: -10, edge: 20, record: 'saved' });
-  assert.equal(benSignedIn.received.some(m => m.type === 'GameResult' && m.edge === 20), false);
+  assert.deepEqual(back.result, { round: 1, target: 'Sum', pnl: -10, edge: 20, record: 'saved' });
+  assert.equal(benSignedIn.received.some(m => m.type === 'MyResults' && m.results.some(r => r.edge === 20)), false);
   console.log('  Each player is sent only their own edge');
 
   // Everyone has gone: the room must stay open until the game is over.
@@ -156,9 +158,9 @@ async function testRooms(): Promise<void> {
   assert.ok(5 * 33 > EMPTY_ROOM_SECONDS);
   console.log('  Closing the tab in single player:    the game plays out and is saved');
 
-  // A slow save must not touch the next game's result.
+  // A slow save must not touch the next session's results.
   let finish = () => {};
-  const slow = new Room('SLOWDB', true, () => new Promise<void>(r => { finish = r; }));
+  const slow = new Room('SLOWDB', true, () => new Promise<void>(r => { finish = r; }), deal);
   const sam = new Tab(slow, 'Sam', ASHA);
   sam.start();
   playOut(slow);
@@ -166,8 +168,7 @@ async function testRooms(): Promise<void> {
   sam.start();
   finish();
   await settled();
-  assert.equal(sam.result!.record, 'saving'); // no late message
-  assert.equal(sam.member.result, null);
+  assert.equal(sam.result, undefined);
 
   const logged = console.error;
   console.error = () => {}; // failures are logged on purpose; keep this output tidy

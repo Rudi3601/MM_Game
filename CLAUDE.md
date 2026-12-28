@@ -32,15 +32,16 @@ A browser-based click trading platform where the user practices market making ag
 - Dealing: Single 52-card deck, no replacement
 - Card values: A = 1, 2-10 face value, J = 11, Q = 12, K = 13 (opening EV of the sum = 35)
 - Targets: Sum, max, range, red minus black, product. Each has its own price step, worth 1 point of PnL per unit; the trading side counts in steps
-- Sessions (being built): Five rounds, each target once in random order, PnL adds up
+- Sessions: Five rounds, each target once in random order, PnL adds up. A 20-second break between rounds, which the host can skip
 - Reveals: All resting orders are cancelled; each trading window starts with an empty book
 - PnL accounting: Average cost, marked to mid (not shown if the book is one-sided)
 - EV: Hidden from the player until settlement; never sent to the client before then
 - Self-trades: Rejected before matching
-- Friend rooms: Host chooses whether bots play, on by default
-- Late arrivals: Watch, then play from the next game
+- Friend rooms: Host chooses whether bots play, on by default. Can change between rounds
+- Late arrivals: Watch, then play from the next round. Same for anyone who drops out and misses the start of one
 - Accounts: Google sign-in through Supabase, optional; guests can play. Settings go in `.env` (see `.env.example`)
 - Records: Results and every trade, for games a player was signed in for when they started. Written only by the server; schema in `server/db/`
+- Session stats: Only sessions played from the first round to the last count. Totals always cover every round
 - Profiles: Private; each player sees only their own record. Extend after the first deployment
 - Trades: Anonymous to players; each is told only their own side
 - Disconnects: Resting orders are cancelled, the position stays
@@ -81,7 +82,9 @@ Chunks completed will be listed here as we go.
 - [x] Chunk 13: Google sign-in (`server/src/server/auth.ts`, `client/src/auth.ts`). Tested against a stand-in; needs a real Supabase project to use
 - [x] Chunk 14: Edge versus luck (`server/src/engine/attribution.ts`), and saving finished games (`server/src/server/records.ts`, `server/db/001_games.sql`). Tested on a local Postgres, not on Supabase itself
 - [x] Chunk 15: Private profile page with an edge and PnL chart (`client/src/components/Profile.tsx`, `EdgeChart.tsx`, `server/db/002_profile.sql`)
-- [x] Chunk 16: Five targets with exact EVs, a price step for each, price limits and early finish (`server/src/game/targets.ts`, `EVCalculator.ts`). Each game picks one at random until sessions are built
+- [x] Chunk 16: Five targets with exact EVs, a price step for each, price limits and early finish (`server/src/game/targets.ts`, `EVCalculator.ts`)
+- [x] Chunk 17: Sessions of five rounds, with breaks and a running score (`server/src/server/Room.ts`, `client/src/components/NextRound.tsx`, `Scorecard.tsx`)
+- [x] Chunk 18: Sessions on the record, and the record by target (`server/db/`, `client/src/components/Profile.tsx`). Tested on a local Postgres, not on Supabase itself
 
 ## Roadmap: Public Multiplayer Version
 Goal: Google sign-in, single player or friend rooms (max 100), saved records and profiles. Play money only.
@@ -90,8 +93,8 @@ Goal: Google sign-in, single player or friend rooms (max 100), saved records and
 - [x] Saved records (Postgres)
 - [x] Profile page (private)
 - [x] Five targets with their own price steps
-- [ ] Five-round sessions, with a running score
-- [ ] Save sessions, and show the record by target
+- [x] Five-round sessions, with a running score
+- [x] Save sessions, and show the record by target
 - [ ] Message batching and a load test for large rooms
 - [ ] Public launch: hosting, limits, legal pages
 - [ ] Records others can see (friends or a leaderboard), with cheating protection

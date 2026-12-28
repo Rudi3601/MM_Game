@@ -544,4 +544,52 @@ OrderBook
 - **The server sends the contract** (name, rule, step and price limits) to the browser, so the rules live in one place.
 - **Database files 001 and 002 were edited, not added to,** because they had not been run in Supabase yet.
 
-**Agreed for later chunks:** a session is five rounds, each with its own target, in a shuffled order with no repeats. Every round has a fresh deck and settles at the end, and PnL adds up across the session. Late arrivals join at the next round. Until then, each game picks a target at random.
+**Agreed for later chunks:** a session is five rounds, each with its own target, in a shuffled order with no repeats. Every round has a fresh deck and settles at the end, and PnL adds up across the session. Late arrivals join at the next round. Built in Chunk 17 (Decision 27).
+
+---
+
+## Decision 27 — Between Rounds
+
+**Question:** A session is five rounds. What happens between one round and the next?
+
+| | Option A: Host starts each round | Option B: A timed break the host can skip | Option C: No break |
+|---|---|---|---|
+| **Pros** | Full control | Time to read the result and the next target; keeps moving by itself | Fastest |
+| **Cons** | Everyone waits if the host wanders off | Slightly slower | No time to think about the next target |
+
+**Decision: Option B (A 20-second break the host can skip)**
+**Reason:** Each target has a different EV and price step, so players need a moment to work out an opening price. The recommended option was used, as no other was chosen.
+
+**Supporting choices (Chunk 17):**
+- **The next target is announced during the break,** with its price limits and step. The rest of the order stays unknown.
+- **All five rounds are dealt when a session begins,** but only the server knows. Nothing except the next contract is sent early.
+- **Dropping out:** a player keeps their seat, name and score until the session is over, but sits out any round that starts without them.
+- **Uneven totals are labelled.** Someone who joined late shows as "played 4 of 5", because their total isn't a like-for-like comparison.
+- **If everyone leaves during a break, the clock waits.** The room still closes after 60 seconds, and that ends the session.
+- **"Start now" is not where "Skip ahead" was,** and skipping has no effect during a break. Otherwise one click too many would skip the results.
+- **Bots can be turned on or off between rounds,** as before.
+- **Each round is saved as its own game** as soon as it settles. Chunk 18 ties the rounds of a session together (Decision 28).
+- **A session says more about skill than a round.** Edge adds up five times over, but luck only √5 = 2.2 times, because good and bad luck partly cancel. For `bot_mm`, edge was about twice the usual luck in one round, and over four times in a session.
+
+---
+
+## Decision 28 — Sessions a Player Didn't Finish
+
+**Question:** If someone leaves partway through a session, how should it count on their record?
+
+| | Option A: Count it, marked "3 of 5 rounds" | Option B: Count only full sessions | Option C: Count missed rounds as 0 |
+|---|---|---|---|
+| **Pros** | Quitting can't hide a bad session | Every session is comparable | Every session has five rounds |
+| **Cons** | Sessions differ in length | Quitting while behind keeps it out of the session stats | A dropped connection looks like choosing not to trade |
+
+**Decision: Option B (Count only full sessions)**
+**Reason:** Every session in the stats covers the same five targets, so averages compare like with like.
+
+**Supporting choices (Chunk 18):**
+- **A session is full if the player was signed in and dealt into every round.** Losing the connection during a round is fine. Being away when one starts is not, and neither is arriving late or signing in partway.
+- **Rounds always count.** Total PnL, the chart, the record by target and the opponents cover every round, including those from unfinished sessions. Only the session stats leave them out.
+- **The number of unfinished sessions is shown** next to the full ones. That softens the weakness of this option: someone who quits whenever they are behind can see it, and so could others if records are ever shared (Decision 25).
+- **Each round is still saved when it settles,** with its session's id and its place in it. Waiting for the end would lose four good rounds if the server restarted in the fifth.
+- **A round that can't be saved means the session isn't full.** The player is told at the end of the session.
+- **By target, the fair comparison is edge per unit traded.** Total edge also grows just by trading more.
+- **Database files 001 and 002 were edited again,** because they had still not been run in Supabase.

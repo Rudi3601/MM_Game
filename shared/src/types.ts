@@ -400,10 +400,13 @@ export interface RoomPlayer {
   name: string;
   isHost: boolean;
   connected: boolean;
-  /** False for someone who arrived after the current game started. */
+  /** False for someone who wasn't here when the current round started. */
   playing: boolean;
-  /** Null until settlement, and for anyone who didn't play. */
+  /** This round's result. Null until it settles, and for anyone who sat it out. */
   finalPnL: number | null;
+  /** Total over the rounds they have finished this session. Null before the first. */
+  sessionPnL: number | null;
+  roundsPlayed: number;
 }
 
 /** Sent to everyone in a room when its people or settings change. */
@@ -416,11 +419,30 @@ export interface MsgRoomState {
 }
 
 /**
- * A player's own result, sent at settlement and again once it has been saved.
- * Private: others see the PnL (in RoomPlayer), but not the edge.
+ * Where the session is (Decision 27). Sent when a round starts or settles, and
+ * every second of a break.
  */
-export interface MsgGameResult {
-  type: 'GameResult';
+export interface MsgSessionUpdate {
+  type: 'SessionUpdate';
+  round: number;  // the one on the table: 1, 2, 3...
+  rounds: number; // in the whole session
+  /** The round to come. Null except during a break. */
+  next: { contract: Contract; startsIn: number } | null; // in seconds
+}
+
+/**
+ * A player's own results this session, one per round they played. The whole list
+ * is sent each time: when a session starts, when a round settles, and when it has
+ * been saved. Private: others see the PnL (in RoomPlayer), but not the edge.
+ */
+export interface MsgMyResults {
+  type: 'MyResults';
+  results: RoundResult[];
+}
+
+export interface RoundResult {
+  round: number;
+  target: string; // its name
   pnl: number;
   /**
    * What the player's trades were worth at the EV when they were made. The rest
@@ -428,7 +450,7 @@ export interface MsgGameResult {
    */
   edge: number;
   /**
-   * 'guest': they weren't signed in when the game started, so it isn't kept.
+   * 'guest': they weren't signed in when the round started, so it isn't kept.
    * 'off': this server doesn't save games.
    */
   record: 'saving' | 'saved' | 'failed' | 'guest' | 'off';
@@ -465,13 +487,16 @@ export interface MsgJoinRoom {
   accessToken: string | null; // as in MsgCreateRoom
 }
 
-/** Host turns the bots on or off, between games. */
+/** Host turns the bots on or off, between rounds. */
 export interface MsgSetBots {
   type: 'SetBots';
   enabled: boolean;
 }
 
-/** Host starts the game, or deals a new one after settlement. */
+/**
+ * Host starts the next round without waiting for the break to end. Before the
+ * first round, or after the last one, this starts a session.
+ */
 export interface MsgStartGame {
   type: 'StartGame';
 }
@@ -506,7 +531,8 @@ export type ServerMessage =
   | MsgOrderUpdate
   | MsgRoomJoined
   | MsgRoomState
-  | MsgGameResult
+  | MsgSessionUpdate
+  | MsgMyResults
   | MsgReplaced
   | MsgRejected;
 
@@ -543,7 +569,7 @@ export type GamePhase = 'waiting' | 'trading' | 'revealing' | 'settlement';
 export type TargetId = 'sum' | 'max' | 'range' | 'red_minus_black' | 'product';
 
 /**
- * What is being traded this game, and how it is priced (Decision 26).
+ * What is being traded this round, and how it is priced (Decision 26).
  *
  * Prices are sent as whole numbers of steps: a price of 45 with a step of 0.25
  * means 11.25. One step is worth 1 point of PnL per unit, whatever the target.

@@ -20,9 +20,9 @@ import { computeQuotes } from './bots/MarketMakerBot';
 import { createBots } from './bots/roster';
 import { CardGame } from './game/CardGame';
 import { createDeck, shuffle } from './game/deck';
-import { CARDS_PER_GAME, randomTarget, TARGETS } from './game/targets';
+import { CARDS_PER_GAME, TARGETS } from './game/targets';
 import { GameSession } from './server/GameSession';
-import { as, ASHA, botGame, openDatabase, saveAs } from './TestDatabase';
+import { ASHA, botGame, openDatabase, profileOf, saveAs } from './TestDatabase';
 import { PLAYER_ID, TestClient } from './TestClient';
 
 function section(title: string): void {
@@ -248,14 +248,6 @@ section('SCENARIO 5 — 200 games per target against the bots');
       + `${`±${swing.toFixed(0)}`.padStart(17)}${`${(100 * early / GAMES).toFixed(0)}%`.padStart(14)}`);
   }
   assert.ok(Math.max(...swings) < 2 * Math.min(...swings), 'one target would dwarf another');
-
-  // A room picks its target at random, each equally likely.
-  const counts = new Map<TargetId, number>();
-  for (let i = 0; i < 10_000; i++) {
-    const { id } = randomTarget().contract;
-    counts.set(id, (counts.get(id) ?? 0) + 1);
-  }
-  assert.ok(all.every(t => Math.abs(counts.get(t.contract.id)! - 2000) < 250));
 }
 
 async function testSaving(): Promise<void> {
@@ -272,12 +264,9 @@ async function testSaving(): Promise<void> {
     assert.equal(r.games, 3);
     assertClose(r.value, Math.max(...same.map(g => TARGETS[g.target].value(g.cards))));
   }
-  await db.query(`select set_config('request.jwt.claims', $1, false)`, [JSON.stringify({ sub: ASHA })]);
-  const mine = await as(db, 'authenticated', () =>
-    db.query<{ p: { games: number; pnl: number; opponents: { pnl: number }[] } }>('select public.my_profile() as p'));
-  const { p } = mine.rows[0];
+  const p = await profileOf(db, ASHA);
   const expected = sum(games.map(g => g.traders.find(t => t.trader === 'player_1')!.pnl));
-  assert.equal(p.games, 15);
+  assert.equal(p.rounds, 15);
   assert.ok(Math.abs(p.pnl - expected) < 1e-6);
   assert.ok(Math.abs(sum(p.opponents.map(o => o.pnl)) - expected) < 1e-6);
   await db.close();

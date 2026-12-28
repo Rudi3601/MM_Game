@@ -2,7 +2,8 @@
 // server/src/server/GameSession.ts
 //
 // One table: any number of players and bots trading the same cards in one book.
-// Wires the game, book, matching engine and PnL together.
+// Wires the game, book, matching engine and PnL together. It plays one game, which
+// is one round, at a time. Room strings five of them into a session.
 //
 // This class knows nothing about WebSockets. It takes method calls in and
 // pushes ServerMessages out through each player's `send` callback, so it can be

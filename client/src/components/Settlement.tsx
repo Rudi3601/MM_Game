@@ -1,11 +1,11 @@
-import type { MsgGameResult } from '@click-trading/shared';
+import type { RoundResult } from '@click-trading/shared';
 import { useAccount } from '../auth';
 import { plain, pnlClass, signed } from '../format';
 import { useStore } from '../store';
 
 export function Settlement() {
   const game = useStore(s => s.game);
-  const result = useStore(s => s.result);
+  const result = useStore(s => s.results.find(r => r.round === s.session?.round));
   const estimates = useStore(s => s.estimates);
   if (!game?.evHistory || game.trueValue === null) return null;
   const { contract, evHistory, revealedCards, trueValue } = game;
@@ -41,7 +41,7 @@ export function Settlement() {
 }
 
 /** Where the player's PnL came from, and whether it went on their record. */
-function Result({ result: { pnl, edge, record } }: { result: MsgGameResult }) {
+function Result({ result: { pnl, edge, record } }: { result: RoundResult }) {
   const canSignIn = useAccount(s => s.available);
   const luck = pnl - edge;
   return (
@@ -49,13 +49,13 @@ function Result({ result: { pnl, edge, record } }: { result: MsgGameResult }) {
       <dl>
         <div><dt>Edge: your prices against the EV</dt><dd className={pnlClass(edge)}>{signed(edge)}</dd></div>
         <div><dt>Luck: how the cards then fell</dt><dd className={pnlClass(luck)}>{signed(luck)}</dd></div>
-        <div><dt>Total PnL</dt><dd className={pnlClass(pnl)}>{signed(pnl)}</dd></div>
+        <div><dt>Round PnL</dt><dd className={pnlClass(pnl)}>{signed(pnl)}</dd></div>
       </dl>
       <p className={record === 'failed' ? 'error' : 'hint'} role="status">
         {record === 'saving' && 'Saving to your record…'}
         {record === 'saved' && 'Saved to your record.'}
-        {record === 'failed' && 'This game could not be saved to your record.'}
-        {record === 'guest' && canSignIn && 'Not saved. Sign in from the lobby before a game starts to keep your results.'}
+        {record === 'failed' && 'This round could not be saved to your record.'}
+        {record === 'guest' && canSignIn && 'Not saved. Sign in from the lobby before a round starts to keep your results.'}
       </p>
     </div>
   );

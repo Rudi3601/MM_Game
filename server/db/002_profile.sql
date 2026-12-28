@@ -13,6 +13,12 @@
 --   name), because trades are anonymous during a game (Decision 21), and because
 --   a name typed in the lobby isn't an identity: two different people can both
 --   be "Ben".
+--
+-- FULL SESSIONS (Decision 28):
+--   The session stats cover only sessions this player played from the first round
+--   to the last while signed in. The rest are counted, but not scored. Everything
+--   else here covers every round, so leaving early never takes a loss off the
+--   record altogether.
 -- =============================================================================
 
 begin;
@@ -20,7 +26,8 @@ begin;
 create function public.my_profile() returns jsonb
 language sql stable security definer set search_path = '' as $$
   with mine as (
-    select t.game_id, t.trader, t.pnl, t.edge, t.units, g.solo, g.settled_at, g.true_value, g.evs
+    select t.game_id, t.trader, t.pnl, t.edge, t.units,
+      g.session_id, g.rounds, g.target, g.solo, g.settled_at, g.true_value, g.evs
     from public.game_traders t
     join public.games g on g.id = t.game_id
     where t.user_id = (select auth.uid()) -- from the sign-in, so it can't be faked
@@ -43,22 +50,52 @@ language sql stable security definer set search_path = '' as $$
     join public.game_traders o on o.game_id = f.game_id and o.trader = f.opponent
     group by 1
   ),
-  recent as (
+  targets as (
+    select target, count(*) as rounds, sum(pnl) as pnl, sum(edge) as edge, sum(units) as units
+    from mine group by target
+  ),
+  sessions as (
+    select session_id as id, count(*) = max(rounds) as is_full, bool_and(solo) as solo,
+      max(settled_at) as settled_at, sum(pnl) as pnl, sum(edge) as edge, sum(units) as units
+    from mine group by session_id
+  ),
+  full_sessions as (
+    select * from sessions where is_full
+  ),
+  recent_rounds as (
     select * from mine order by settled_at desc, game_id limit 200
+  ),
+  recent_sessions as (
+    select * from full_sessions order by settled_at desc, id limit 50
   )
   select jsonb_build_object(
-    'games', (select count(*) from mine),
-    'pnl',   (select coalesce(sum(pnl), 0) from mine),
-    'edge',  (select coalesce(sum(edge), 0) from mine),
-    'units', (select coalesce(sum(units), 0) from mine),
+    'rounds', (select count(*) from mine),
+    'pnl',    (select coalesce(sum(pnl), 0) from mine),
+    'edge',   (select coalesce(sum(edge), 0) from mine),
+    'units',  (select coalesce(sum(units), 0) from mine),
+    'targets', ( -- best prices first
+      select coalesce(jsonb_agg(to_jsonb(t)
+        order by t.edge / nullif(t.units, 0) desc nulls last, t.target), '[]') from targets t
+    ),
     'opponents', (
       select coalesce(jsonb_agg(to_jsonb(o) order by o.pnl desc), '[]') from opponents o
     ),
     'history', ( -- newest first
-      select coalesce(jsonb_agg(jsonb_build_object(
-        'id', r.game_id, 'settledAt', r.settled_at, 'solo', r.solo,
-        'pnl', r.pnl, 'edge', r.edge, 'units', r.units
-      ) order by r.settled_at desc, r.game_id), '[]') from recent r
+      select coalesce(jsonb_agg(jsonb_build_object('pnl', r.pnl, 'edge', r.edge)
+        order by r.settled_at desc, r.game_id), '[]') from recent_rounds r
+    ),
+    'sessions', jsonb_build_object(
+      'full',       (select count(*) from full_sessions),
+      'unfinished', (select count(*) from sessions where not is_full),
+      'inProfit',   (select count(*) from full_sessions where pnl > 0),
+      'pnl',        (select coalesce(sum(pnl), 0) from full_sessions),
+      'edge',       (select coalesce(sum(edge), 0) from full_sessions),
+      'history', ( -- newest first
+        select coalesce(jsonb_agg(jsonb_build_object(
+          'id', s.id, 'settledAt', s.settled_at, 'solo', s.solo,
+          'pnl', s.pnl, 'edge', s.edge, 'units', s.units
+        ) order by s.settled_at desc, s.id), '[]') from recent_sessions s
+      )
     )
   );
 $$;
